@@ -1303,6 +1303,9 @@
           autocomplete="off"
           oninput="globalSearch(this.value)"
           onblur="setTimeout(()=>{ if(!document.querySelector('#search-dropdown:hover'))document.getElementById('search-dropdown').style.display='none'; },200)" />
+        <button id="global-search-mic" onclick="startVoiceSearch()" title="Voice search"
+          style="position:absolute;right:.5rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1.1rem;color:#888;padding:.2rem .3rem;line-height:1;transition:color .2s;"
+          onmouseover="this.style.color='#e50914'" onmouseout="this.style.color='#888'">🎙️</button>
         <div id="search-dropdown" style="position:absolute;width:100%;top:100%;left:0;display:none;background:rgba(18,18,18,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:0 0 6px 6px;max-height:340px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,0.6);z-index:200;"></div>
       </div>
 
@@ -3984,6 +3987,37 @@
       document.addEventListener('DOMContentLoaded', function() { loadNews(); });
       </script>
       <script>
+      // ── Voice Search ──
+      function startVoiceSearch() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { alert('Voice search not supported on this browser.'); return; }
+        var btn = document.getElementById('global-search-mic');
+        var inp = document.getElementById('global-search');
+        var rec = new SR();
+        rec.lang = 'en-IN';
+        rec.onstart = function() { if(btn) btn.textContent = '🔴'; };
+        rec.onspeechend = function() { rec.stop(); };
+        rec.onend = function() { if(btn) btn.textContent = '🎙️'; };
+        rec.onresult = function(e) {
+          var transcript = e.results[0][0].transcript.trim();
+          // Extract potential entity names from the sentence by querying the backend
+          fetch('/api/search/extract?q=' + encodeURIComponent(transcript))
+            .then(function(r){return r.json();})
+            .then(function(data) {
+              var query = data.extracted || transcript;
+              inp.value = query;
+              globalSearch(query);
+            })
+            .catch(function() {
+              // Fallback: use the full transcript
+              inp.value = transcript;
+              globalSearch(transcript);
+            });
+        };
+        rec.onerror = function() { if(btn) btn.textContent = '🎙️'; };
+        rec.start();
+      }
+
       // ── App Setup Panel ──
       var _panelOpen = false;
       function toggleAppPanel() {

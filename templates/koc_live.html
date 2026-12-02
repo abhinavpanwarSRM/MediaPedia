@@ -190,6 +190,7 @@
         <button class="btn btn-gold" onclick="saveAsEdition()" style="background:rgba(255,215,0,.2);">Save as Edition</button>
         <button class="btn btn-gold" onclick="document.getElementById('attach-input').click()" style="background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2);color:#ccc;">&#128206; Attach Photos</button>
         <input type="file" id="attach-input" accept="image/*" multiple style="display:none" onchange="attachPhotos(this)" />
+        <button class="btn btn-gold" id="koc-mic-btn" onclick="startKocVoice()" title="Voice command" style="background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2);color:#ccc;">🎙️ Voice</button>
         <button class="btn btn-red" onclick="endSession()">End Session</button>
       </div>
 
@@ -830,6 +831,97 @@
       const lb = document.getElementById('live-lightbox');
       if (!lb) return;
       lb.classList.remove('open');
+    }
+
+    // ===== KOC VOICE COMMANDS =====
+    function startKocVoice() {
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast('Voice not supported on this browser'); return; }
+      var btn = document.getElementById('koc-mic-btn');
+      var rec = new SR();
+      rec.lang = 'en-IN';
+      rec.onstart = function() { if(btn){btn.textContent='🔴 Listening...';btn.style.color='#ff6b6b';} };
+      rec.onspeechend = function() { rec.stop(); };
+      rec.onend = function() { if(btn){btn.textContent='🎙️ Voice';btn.style.color='#ccc';} };
+      rec.onerror = function() { if(btn){btn.textContent='🎙️ Voice';btn.style.color='#ccc';} showToast('Could not hear — try again'); };
+      rec.onresult = function(e) {
+        var t = e.results[0][0].transcript.trim().toLowerCase();
+        processKocCommand(t);
+      };
+      rec.start();
+    }
+
+    function processKocCommand(t) {
+      showToast('🎙 "' + t + '"');
+
+      // Parse: player name, game, round, points from one sentence
+      // e.g. "set abhinav 2 points monopoly round 1" or "abhishek uno round 2 1 point"
+      
+      var nameMap = {
+        abhinav: 'abhinav', abhishek: 'A3h1', akhil: 'Akhil',
+        sahil: 'sahil', shruti: 'shruti', utkarsh: 'utkarsh'
+      };
+      var gameMap = {monopoly:'monopoly', bluff:'bluff', spoon:'spoon', uno:'uno'};
+      
+      // Extract player
+      var player = null, playerDisplay = null;
+      for (var n in nameMap) {
+        if (t.includes(n)) { player = nameMap[n]; playerDisplay = n; break; }
+      }
+      
+      // Extract game
+      var game = null;
+      for (var g in gameMap) {
+        if (t.includes(g)) { game = g; break; }
+      }
+      
+      // Extract round
+      var round = null;
+      if (t.includes('round 1') || t.includes('round one')) round = 1;
+      else if (t.includes('round 2') || t.includes('round two')) round = 2;
+      
+      // Extract points (0-3 for now, clamped to 0-2 when saving)
+      var pts = null;
+      var numMatch = t.match(/\b([0-3]|zero|one|two|three)\b/);
+      if (numMatch) {
+        var w = numMatch[1];
+        pts = w==='zero'?0:w==='one'?1:w==='two'?2:w==='three'?3:parseInt(w);
+      }
+      
+      // Apply what we found
+      var changed = [];
+      
+      if (game) {
+        var gameBtns = document.querySelectorAll('#game-tabs .tab-btn');
+        gameBtns.forEach(function(b) {
+          if (b.textContent.toLowerCase().trim() === game) { setGame(game, b); }
+        });
+        changed.push('Game: ' + game);
+      }
+      
+      if (round) {
+        var rbtn = document.getElementById('round-btn-' + round);
+        if (rbtn) setRound(round, rbtn);
+        changed.push('Round: ' + round);
+      }
+      
+      if (player && pts !== null) {
+        var targetGame = game || currentGame;
+        var targetRound = round || currentRound;
+        if (!_pending[player]) _pending[player] = JSON.parse(JSON.stringify((state&&state.scores&&state.scores[player])||{}));
+        var k = key(targetGame, targetRound);
+        _pending[player][k] = Math.max(0, Math.min(2, pts));
+        var el = document.getElementById('sv-' + player);
+        if (el) el.textContent = _pending[player][k];
+        renderCards();
+        changed.push(playerDisplay + ' → ' + _pending[player][k] + ' pts');
+      }
+      
+      // Auto-save if "save" mentioned
+      if (t.includes('save') || t.includes('push')) { pushScores(); changed.push('Saved'); }
+      
+      if (changed.length) showToast(changed.join(' | '));
+      else showToast('Could not parse command');
     }
 
     // init

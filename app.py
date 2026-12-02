@@ -80,6 +80,8 @@ try:
     messages_collection = db.messages
     messages_collection.create_index([("participants", 1)])
     messages_collection.create_index([("created_at", -1)])
+    # TTL index for auto-deleting audio messages after 24hrs
+    messages_collection.create_index("messages.expires_at", expireAfterSeconds=0)
     posts_collection = db.posts
     posts_collection.create_index([("username", 1), ("created_at", -1)])
     print("MongoDB connected successfully")
@@ -213,6 +215,101 @@ def api_news():
     except Exception as e:
         log.error('News API error: %s', e)
         return jsonify({'articles': [], 'error': str(e)}), 500
+
+@app.route('/api/search/extract')
+def api_search_extract():
+    """Extract entity names (movies/series/artists/games/users) from a natural language query."""
+    q = request.args.get('q', '').strip().lower()
+    if not q:
+        return jsonify({'extracted': ''})
+    
+    # Simple pattern-based extraction — check against known entities in DB
+    # First, try to match whole phrases or significant words
+    words = q.split()
+    
+    # Try matching multi-word titles first (2-3 word combinations)
+    candidates = []
+    for i in range(len(words)):
+        for length in [3, 2, 1]:  # Try 3-word, 2-word, then 1-word
+            if i + length <= len(words):
+                phrase = ' '.join(words[i:i+length])
+                # Remove common filler words at start/end
+                phrase = phrase.strip('the a an is was are were show me find search play watch about of for to in on')
+                if len(phrase) >= 2:
+                    candidates.append(phrase)
+    
+    # Check candidates against database collections
+    found = []
+    
+    # Movies
+    for c in candidates:
+        m = db.movies.find_one({'title': {'$regex': f'^{re.escape(c)}', '$options': 'i'}}, {'title': 1})
+        if m:
+            found.append(m['title'])
+            break
+    
+    # Series
+    if not found:
+        for c in candidates:
+            s = db.series.find_one({'name': {'$regex': f'^{re.escape(c)}', '$options': 'i'}}, {'name': 1})
+            if s:
+                found.append(s['name'])
+                break
+    
+    # Artists
+    if not found:
+        for c in candidates:
+            a = db.artists.find_one({'name': {'$regex': f'^{re.escape(c)}', '$options': 'i'}}, {'name': 1})
+            if a:
+                found.append(a['name'])
+                break
+    
+    # Games
+    if not found:
+        for c in candidates:
+            g = db.games.find_one({'title': {'$regex': f'^{re.escape(c)}', '$options': 'i'}}, {'title': 1})
+            if g:
+                found.append(g['title'])
+                break
+    
+    # Users
+    if not found:
+        for c in candidates:
+            u = db.users.find_one({'username': {'$regex': f'^{re.escape(c)}', '$options': 'i'}}, {'username': 1})
+            if u:
+                found.append(u['username'])
+                break
+    
+    extracted = found[0] if found else q
+    return jsonify({'extracted': extracted})
+
+@app.route('/api/messages/audio/<msg_id>')
+def get_audio_message(msg_id):
+    """Fetch audio data for a voice message."""
+    username = current_user()
+    if not username or messages_collection is None:
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    # Find the message in any conversation involving this user
+    conv = messages_collection.find_one(
+        {
+            'participants': username,
+            'messages.msg_id': msg_id,
+            'messages.audio_data': {'$exists': True}
+        },
+        {'messages.$': 1}
+    )
+    if not conv or not conv.get('messages'):
+        return jsonify({'error': 'Audio not found or expired'}), 404
+    
+    msg = conv['messages'][0]
+    # Check if expired
+    if msg.get('expires_at'):
+        exp = datetime.fromisoformat(msg['expires_at'].replace('Z', '+00:00'))
+        if datetime.now(timezone.utc) > exp:
+            return jsonify({'error': 'Audio expired'}), 410
+    
+    return jsonify({'audio_data': msg.get('audio_data'), 'audio_duration': msg.get('audio_duration', 0)})
 
 @app.route('/api/admin/logs')
 def admin_logs():
@@ -3620,12 +3717,14 @@ def send_message():
         return jsonify({'error': 'DB unavailable'}), 500
 
     data = request.json or {}
-    to = data.get('to', '').strip()
+    to = data.get('to', '').strip() or data.get('to_user', '').strip()
     text = data.get('text', '').strip()[:1000]
     media_url = data.get('media_url', '').strip()[:500]
+    audio_data = data.get('audio_data', '').strip()  # base64
+    audio_duration = max(0, int(data.get('audio_duration', 0) or 0))
 
-    if not to or (not text and not media_url and not data.get('love_letter')):
-        return jsonify({'error': 'Recipient and message or image required'}), 400
+    if not to or (not text and not media_url and not audio_data and not data.get('love_letter')):
+        return jsonify({'error': 'Recipient and message or media required'}), 400
     if to == username:
         return jsonify({'error': 'Cannot message yourself'}), 400
 
@@ -3665,10 +3764,15 @@ def send_message():
         'sender': username,
         'text': text,
         'media_url': media_url,
+        'audio_data': audio_data[:500000] if audio_data else None,  # ~375KB max compressed
+        'audio_duration': audio_duration if audio_data else None,
         'love_letter': love_letter,
         'created_at': datetime.now(timezone.utc).isoformat(),
         'read': False
     }
+    # Audio messages expire after 24hrs
+    if audio_data:
+        msg['expires_at'] = datetime.now(timezone.utc) + timedelta(hours=24)
 
     key = sorted([username, to])
     messages_collection.update_one(
@@ -3728,6 +3832,11 @@ def poll_messages():
             msgs = msgs[ids.index(after_id) + 1:]
         else:
             msgs = []
+
+    # Strip audio_data from response (fetch on-demand via /api/messages/audio/<msg_id>)
+    for m in msgs:
+        if 'audio_data' in m:
+            m['audio_data'] = True  # signal that audio exists, but don't send the blob
 
     # Mark polled messages as read
     messages_collection.update_one(

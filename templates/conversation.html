@@ -155,6 +155,13 @@
       padding:0.55rem 0.8rem; box-sizing:border-box; }
     .ll-compose input:focus, .ll-compose textarea:focus { outline:none; border-color:#ff6b9d; }
     .ll-compose textarea { resize:none; height:80px; }
+
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.6;transform:scale(1.1);} }
+    .audio-msg { display:flex; align-items:center; gap:.6rem; background:rgba(255,255,255,.06); padding:.5rem .8rem; border-radius:12px; max-width:240px; }
+    .audio-play-btn { background:var(--primary); border:none; color:#fff; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:1rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .audio-waveform { flex:1; height:28px; background:rgba(255,255,255,.08); border-radius:4px; position:relative; overflow:hidden; }
+    .audio-progress { position:absolute; left:0; top:0; height:100%; background:var(--primary); width:0%; transition:width .1s linear; }
+    .audio-duration { font-size:.7rem; color:var(--muted); flex-shrink:0; }
     .ll-photo-preview { width:100%; max-height:160px; object-fit:cover; border-radius:10px;
                         display:none; margin-top:0.4rem; }
     .ll-song-result { display:flex; align-items:center; gap:0.6rem; padding:0.5rem;
@@ -346,10 +353,16 @@
     <button class="attach-btn" onclick="document.getElementById('img-file').click()" title="Send photo">&#128247;</button>
     <input type="file" id="img-file" accept="image/*" style="display:none" onchange="handleImagePick(this)">
     {% if username == 'abhinav' %}<button class="attach-btn" onclick="openLLModal()" title="Love Letter" style="color:#ff6b9d;">&#128140;</button>{% endif %}
+    <button class="attach-btn" id="voice-btn" onmousedown="startRecording()" onmouseup="stopRecording()" ontouchstart="startRecording()" ontouchend="stopRecording()" title="Hold to record voice">🎙️</button>
     <textarea class="msg-input" id="msg-input" rows="1"
               placeholder="Message {{ other_user }}..."
               onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
     <button class="send-btn" id="send-btn" onclick="sendMessage()">&#10148;</button>
+  </div>
+  <div id="recording-indicator" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.9);padding:1.5rem 2rem;border-radius:12px;z-index:9999;text-align:center;">
+    <div style="font-size:2rem;margin-bottom:.5rem;animation:pulse 1s infinite;">🔴</div>
+    <div style="color:#fff;font-size:.9rem;">Recording...</div>
+    <div id="rec-timer" style="color:#888;font-size:.75rem;margin-top:.3rem;">0:00</div>
   </div>
 
   <script>
@@ -487,6 +500,9 @@
         ? `<img src="${escAttr(msg.media_url)}" alt="" onclick="openLightbox('${escAttr(msg.media_url)}')" onerror="this.style.display='none'">`
         : '';
       const textHtml = msg.text ? escHtml(msg.text) : '';
+      const audioHtml = msg.audio_data
+        ? `<div class="audio-msg"><button class="audio-play-btn" onclick="playAudio(this,'${msg.msg_id}')">▶</button><div class="audio-waveform"><div class="audio-progress" id="prog-${msg.msg_id}"></div></div><div class="audio-duration">${_fmtDur(msg.audio_duration||0)}</div></div>`
+        : '';
       const tick = isMe ? `<span class="tick ${msg.read ? 'read' : ''}" id="tick-${msg.msg_id}">&#10003;&#10003;</span>` : '';
       const delBtn = isMe ? `<button class="del-btn" onclick="deleteMsg('${msg.msg_id}',this.closest('.msg-row'))" title="Delete">&#128465;</button>` : '';
       let bubbleHtml;
@@ -499,7 +515,7 @@
         const notePreview = ll.note ? `<div class="ll-note-preview">${escHtml(ll.note)}</div>` : '';
         bubbleHtml = `<div class="ll-bubble" onclick="openLLViewer(JSON.parse(this.dataset.ll))" data-ll="${llData}">${thumbHtml}<div class="ll-label">&#128140; Love Letter${countBadge}</div>${notePreview}<div class="bubble-time" style="margin-top:0.4rem;">${fmtTime(msg.created_at)}${tick}</div></div>`;
       } else {
-        bubbleHtml = `<div class="bubble">${imgHtml}${textHtml}<div class="bubble-time">${fmtTime(msg.created_at)}${tick}</div></div>`;
+        bubbleHtml = `<div class="bubble">${imgHtml}${audioHtml}${textHtml}<div class="bubble-time">${fmtTime(msg.created_at)}${tick}</div></div>`;
       }
       row.innerHTML = `
         <div class="msg-av">${msg.sender[0].toUpperCase()}</div>
@@ -552,6 +568,111 @@
         .catch(() => {});
     }
     const _polling = setInterval(pollMessages, 3000);
+
+    // ── Voice recording ─────────────────────────────────────────────────────────
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recStartTime = 0;
+    let recTimer = null;
+
+    function startRecording() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Voice recording not supported on this browser');
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({audio:true})
+        .then(function(stream) {
+          audioChunks = [];
+          mediaRecorder = new MediaRecorder(stream, {mimeType:'audio/webm;codecs=opus'});
+          mediaRecorder.ondataavailable = function(e) { if(e.data.size>0) audioChunks.push(e.data); };
+          mediaRecorder.onstop = function() { sendVoiceMessage(); stream.getTracks().forEach(t=>t.stop()); };
+          mediaRecorder.start();
+          recStartTime = Date.now();
+          document.getElementById('recording-indicator').style.display = 'block';
+          document.getElementById('voice-btn').style.color = '#ff6b6b';
+          recTimer = setInterval(function() {
+            var elapsed = Math.floor((Date.now() - recStartTime)/1000);
+            var m = Math.floor(elapsed/60), s = elapsed%60;
+            document.getElementById('rec-timer').textContent = m + ':' + (s<10?'0':'') + s;
+            if (elapsed >= 60) stopRecording(); // max 1 min
+          }, 100);
+        })
+        .catch(function() { alert('Microphone access denied'); });
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+        clearInterval(recTimer);
+        document.getElementById('recording-indicator').style.display = 'none';
+        document.getElementById('voice-btn').style.color = '';
+      }
+    }
+
+    function sendVoiceMessage() {
+      if (!audioChunks.length) return;
+      var blob = new Blob(audioChunks, {type:'audio/webm;codecs=opus'});
+      var reader = new FileReader();
+      reader.onloadend = function() {
+        var base64 = reader.result.split(',')[1];
+        var duration = Math.floor((Date.now() - recStartTime)/1000);
+        fetch('/api/messages/send', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({to_user:OTHER, audio_data:base64, audio_duration:duration})
+        }).then(function(r){return r.json();})
+          .then(function(d) { if(d.error) alert(d.error); else pollMessages(); })
+          .catch(function(){});
+      };
+      reader.readAsDataURL(blob);
+    }
+
+    // ── Audio playback ─────────────────────────────────────────────────────────
+    const _audioCache = {};
+    function playAudio(btn, msgId) {
+      var audio;
+      if (_audioCache[msgId]) {
+        audio = _audioCache[msgId];
+      } else {
+        // Fetch audio from backend (it returns base64)
+        fetch('/api/messages/audio/' + msgId)
+          .then(function(r){return r.json();})
+          .then(function(d) {
+            if (d.audio_data) {
+              var blob = _base64ToBlob(d.audio_data, 'audio/webm');
+              audio = new Audio(URL.createObjectURL(blob));
+              _audioCache[msgId] = audio;
+              _playAudioInstance(audio, btn, msgId);
+            }
+          });
+        return;
+      }
+      _playAudioInstance(audio, btn, msgId);
+    }
+
+    function _playAudioInstance(audio, btn, msgId) {
+      if (!audio.paused) { audio.pause(); audio.currentTime=0; btn.textContent='▶'; return; }
+      btn.textContent = '⏸';
+      audio.play();
+      var prog = document.getElementById('prog-' + msgId);
+      var iv = setInterval(function() {
+        if (prog && audio.duration) prog.style.width = (audio.currentTime / audio.duration * 100) + '%';
+      }, 100);
+      audio.onended = function() { btn.textContent='▶'; if(prog)prog.style.width='0%'; clearInterval(iv); };
+      audio.onpause = function() { btn.textContent='▶'; clearInterval(iv); };
+    }
+
+    function _base64ToBlob(b64, type) {
+      var bin = atob(b64);
+      var arr = new Uint8Array(bin.length);
+      for (var i=0; i<bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], {type:type});
+    }
+
+    function _fmtDur(sec) {
+      var m = Math.floor(sec/60), s = sec%60;
+      return m + ':' + (s<10?'0':'') + s;
+    }
 
     function escHtml(s) {
       return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');

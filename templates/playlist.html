@@ -1370,6 +1370,10 @@
             placeholder="Search a song or paste a YouTube URL..."
             onkeydown="if (event.key === 'Enter') searchYT();"
           />
+          <button onclick="startSongVoiceSearch()" title="Voice search"
+            id="song-mic-btn"
+            style="background:none;border:1px solid rgba(255,255,255,.15);border-radius:8px;color:#888;cursor:pointer;font-size:1rem;padding:.4rem .6rem;white-space:nowrap;transition:color .2s;"
+            onmouseover="this.style.color='#1db954'" onmouseout="this.style.color='#888'">🎙️</button>
           <input
             type="number"
             id="yt-start"
@@ -2253,6 +2257,28 @@
       }
       function applyAllMarquees() {
         document.querySelectorAll('.song-row').forEach(applyMarquee);
+      }
+
+      // ── Voice Song Search ──
+      function startSongVoiceSearch() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { alert('Voice search not supported on this browser.'); return; }
+        var btn = document.getElementById('song-mic-btn');
+        var inp = document.getElementById('yt-search');
+        var rec = new SR();
+        rec.lang = 'en-IN';
+        rec.onstart = function() { if(btn) btn.textContent = '🔴'; };
+        rec.onspeechend = function() { rec.stop(); };
+        rec.onend = function() { if(btn) btn.textContent = '🎙️'; };
+        rec.onresult = function(e) {
+          var t = e.results[0][0].transcript.trim();
+          // Strip common prefixes
+          t = t.replace(/^(play|search for|add|find)\s+/i, '');
+          inp.value = t;
+          searchYT();
+        };
+        rec.onerror = function() { if(btn) btn.textContent = '🎙️'; };
+        rec.start();
       }
       // Run on load and on resize
       setTimeout(applyAllMarquees, 400);
