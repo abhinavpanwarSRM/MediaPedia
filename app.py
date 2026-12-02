@@ -3857,10 +3857,13 @@ def poll_messages():
         else:
             msgs = []
 
-    # Strip audio_data from response (fetch on-demand via /api/messages/audio/<msg_id>)
+    # Create a copy and strip audio_data from response (fetch on-demand via /api/messages/audio/<msg_id>)
+    msgs_copy = []
     for m in msgs:
-        if 'audio_data' in m:
-            m['audio_data'] = True  # signal that audio exists, but don't send the blob
+        m_copy = dict(m)  # shallow copy
+        if m_copy.get('audio_data') and m_copy['audio_data'] != True:
+            m_copy['audio_data'] = True  # signal that audio exists, but don't send the blob
+        msgs_copy.append(m_copy)
 
     # Mark polled messages as read
     messages_collection.update_one(
@@ -3869,7 +3872,7 @@ def poll_messages():
         array_filters=[{'elem.sender': other, 'elem.read': False}]
     )
 
-    return jsonify({'messages': msgs})
+    return jsonify({'messages': msgs_copy})
 
 
 @app.route('/api/messages/unread_count')

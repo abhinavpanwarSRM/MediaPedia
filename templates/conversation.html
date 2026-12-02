@@ -574,18 +574,28 @@
     let audioChunks = [];
     let recStartTime = 0;
     let recTimer = null;
+    let isRecording = false;
 
-    function startRecording() {
+    function startRecording(e) {
+      if (e) e.preventDefault();
+      if (isRecording) return; // Prevent multiple recordings
+      
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         alert('Voice recording not supported on this browser');
         return;
       }
+      
       navigator.mediaDevices.getUserMedia({audio:true})
         .then(function(stream) {
+          isRecording = true;
           audioChunks = [];
           mediaRecorder = new MediaRecorder(stream, {mimeType:'audio/webm;codecs=opus'});
           mediaRecorder.ondataavailable = function(e) { if(e.data.size>0) audioChunks.push(e.data); };
-          mediaRecorder.onstop = function() { sendVoiceMessage(); stream.getTracks().forEach(t=>t.stop()); };
+          mediaRecorder.onstop = function() { 
+            sendVoiceMessage(); 
+            stream.getTracks().forEach(t=>t.stop());
+            isRecording = false;
+          };
           mediaRecorder.start();
           recStartTime = Date.now();
           document.getElementById('recording-indicator').style.display = 'block';
@@ -597,10 +607,17 @@
             if (elapsed >= 60) stopRecording(); // max 1 min
           }, 100);
         })
-        .catch(function() { alert('Microphone access denied'); });
+        .catch(function(err) { 
+          console.error('Mic error:', err);
+          alert('Microphone access denied'); 
+          isRecording = false;
+        });
     }
 
-    function stopRecording() {
+    function stopRecording(e) {
+      if (e) e.preventDefault();
+      if (!isRecording) return;
+      
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
         mediaRecorder.stop();
         clearInterval(recTimer);
