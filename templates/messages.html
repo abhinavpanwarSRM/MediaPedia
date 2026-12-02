@@ -87,6 +87,13 @@
     .modal-actions { display:flex; gap:0.6rem; justify-content:flex-end; }
     .modal-cancel { padding:0.4rem 0.9rem; background:transparent; border:1px solid var(--border); border-radius:6px; color:var(--muted); font-size:0.85rem; cursor:pointer; }
     .modal-confirm { padding:0.4rem 0.9rem; background:var(--primary); border:none; border-radius:6px; color:#fff; font-size:0.85rem; font-weight:600; cursor:pointer; }
+    /* User suggestions dropdown */
+    .user-suggestions { position:absolute; top:100%; left:0; right:60px; background:#1e1e1e; border:1px solid var(--border); border-radius:0 0 8px 8px; max-height:200px; overflow-y:auto; display:none; z-index:200; }
+    .user-suggestion { padding:0.55rem 0.9rem; font-size:0.88rem; cursor:pointer; color:#ddd; border-bottom:1px solid var(--border); }
+    .user-suggestion:last-child { border-bottom:none; }
+    .user-suggestion:hover { background:rgba(255,255,255,0.08); }
+    .user-suggestion .username { font-weight:500; }
+    .user-suggestion .user-count { font-size:0.75rem; color:var(--muted); margin-left:0.3rem; }
     /* cinematic bg */
     body::before { content:''; position:fixed; inset:0; background-size:cover; background-position:center;
                    background-attachment:fixed; z-index:-1; opacity:0.12; }
@@ -123,8 +130,9 @@
   <div class="page">
     <h1 class="page-title">✉ Messages</h1>
 
-    <div class="new-msg-bar">
-      <input type="text" id="new-conv-user" placeholder="Start a DM — enter username..." />
+    <div class="new-msg-bar" style="position:relative;">
+      <input type="text" id="new-conv-user" placeholder="Start a DM — enter username..." autocomplete="off" oninput="searchUsers(this.value)" />
+      <div class="user-suggestions" id="user-suggestions"></div>
       <button onclick="startConv()">Open</button>
       <button onclick="openGroupModal()" style="background:rgba(87,153,239,0.2);border:1px solid rgba(87,153,239,0.4);color:#5799ef;">+ Group</button>
     </div>
@@ -191,12 +199,68 @@
           !e.target.closest('.nav-burger')) {
         drawer.classList.remove('open');
       }
+      // Close user suggestions if clicked outside
+      const suggestions = document.getElementById('user-suggestions');
+      if (suggestions && !e.target.closest('.new-msg-bar')) {
+        suggestions.style.display = 'none';
+      }
     });
+
+    // Search users for suggestions
+    let _searchTimer = null;
+    function searchUsers(q) {
+      clearTimeout(_searchTimer);
+      const el = document.getElementById('user-suggestions');
+      if (!q || q.length < 1) {
+        el.style.display = 'none';
+        return;
+      }
+      _searchTimer = setTimeout(function() {
+        fetch('/api/users/search?q=' + encodeURIComponent(q))
+          .then(r => r.json())
+          .then(users => {
+            if (!users.length) {
+              el.innerHTML = '<div class="user-suggestion" style="color:var(--muted);cursor:default;">No users found</div>';
+              el.style.display = 'block';
+              return;
+            }
+            el.innerHTML = users.map(u => 
+              '<div class="user-suggestion" onclick="selectUser(\'' + u.username + '\')"><span class="username">' + u.username + '</span></div>'
+            ).join('');
+            el.style.display = 'block';
+          })
+          .catch(() => {
+            el.style.display = 'none';
+          });
+      }, 200);
+    }
+
+    function selectUser(username) {
+      document.getElementById('new-conv-user').value = username;
+      document.getElementById('user-suggestions').style.display = 'none';
+      startConv();
+    }
+
     function startConv() {
       const u = document.getElementById('new-conv-user').value.trim();
       if (!u) return;
-      window.location.href = '/messages/' + encodeURIComponent(u);
+      
+      // Validate user exists before navigating
+      fetch('/api/users/exists?username=' + encodeURIComponent(u))
+        .then(r => r.json())
+        .then(data => {
+          if (data.exists) {
+            window.location.href = '/messages/' + encodeURIComponent(u);
+          } else {
+            alert('User "' + u + '" does not exist. Please select from suggestions.');
+            document.getElementById('new-conv-user').focus();
+          }
+        })
+        .catch(() => {
+          alert('Error checking user. Please try again.');
+        });
     }
+
     document.getElementById('new-conv-user').addEventListener('keydown', e => {
       if (e.key === 'Enter') startConv();
     });

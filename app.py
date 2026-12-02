@@ -216,6 +216,41 @@ def api_news():
         log.error('News API error: %s', e)
         return jsonify({'articles': [], 'error': str(e)}), 500
 
+@app.route('/api/users/search')
+def api_users_search():
+    """Search users by username for autocomplete."""
+    username = current_user()
+    if not username or users_collection is None:
+        return jsonify([])
+    
+    q = request.args.get('q', '').strip()
+    if not q or len(q) < 1:
+        return jsonify([])
+    
+    # Search users (case-insensitive, prefix match)
+    users = list(users_collection.find(
+        {'username': {'$regex': f'^{re.escape(q)}', '$options': 'i'}},
+        {'_id': 0, 'username': 1}
+    ).limit(10))
+    
+    # Exclude self
+    users = [u for u in users if u['username'] != username]
+    
+    return jsonify(users)
+
+@app.route('/api/users/exists')
+def api_user_exists():
+    """Check if a username exists."""
+    if users_collection is None:
+        return jsonify({'exists': False})
+    
+    username = request.args.get('username', '').strip()
+    if not username:
+        return jsonify({'exists': False})
+    
+    user = users_collection.find_one({'username': username}, {'_id': 1})
+    return jsonify({'exists': bool(user)})
+
 @app.route('/api/search/extract')
 def api_search_extract():
     """Extract entity names (movies/series/artists/games/users) from a natural language query."""
