@@ -292,7 +292,7 @@ def get_conversation_status():
     
     return jsonify({
         'typing': is_typing,
-        'last_active': last_active.isoformat() if last_active else None
+        'last_active': last_active if isinstance(last_active, str) else (last_active.isoformat() if last_active else None)
     })
 
 @app.route('/api/recommend', methods=['POST'])
@@ -326,7 +326,12 @@ def api_recommend():
     if duration_pref != 'Any':
         duration_map = {'Short (< 1hr)': (0, 60), 'Medium (1-2hrs)': (60, 120), 'Long (2+hrs)': (120, 999)}
         min_dur, max_dur = duration_map.get(duration_pref, (0, 999))
-        filtered = [it for it in filtered if min_dur <= int(it.get(runtime_key, 0) or 0) <= max_dur]
+        def parse_runtime(val):
+            if not val: return 0
+            s = str(val).lower().replace('min','').replace('minutes','').strip()
+            try: return int(s.split()[0]) if s else 0
+            except: return 0
+        filtered = [it for it in filtered if min_dur <= parse_runtime(it.get(runtime_key, 0)) <= max_dur]
     
     # Sort by rating descending
     filtered.sort(key=lambda x: float(x.get(rating_key, 0) or 0), reverse=True)
