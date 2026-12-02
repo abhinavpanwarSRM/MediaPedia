@@ -3796,9 +3796,21 @@ def send_message():
         },
         upsert=True
     )
+    # Determine notification body
+    if text:
+        notif_body = text[:80]
+    elif audio_data:
+        notif_body = '🎙️ Voice message'
+    elif love_letter:
+        notif_body = '💌 Love Letter'
+    elif media_url:
+        notif_body = '📷 Photo'
+    else:
+        notif_body = 'New message'
+    
     send_push(to, {
         'title': f'💬 {username}',
-        'body': text[:80] if text else ('💌 Love Letter' if love_letter else '📷 Photo'),
+        'body': notif_body,
         'url': f'/messages/{username}',
         'tag': f'dm-{username}'
     })
