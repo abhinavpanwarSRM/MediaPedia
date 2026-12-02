@@ -290,26 +290,38 @@ def get_audio_message(msg_id):
     if not username or messages_collection is None:
         return jsonify({'error': 'Unauthorized'}), 401
     
-    # Find the message in any conversation involving this user
-    conv = messages_collection.find_one(
-        {
-            'participants': username,
-            'messages.msg_id': msg_id,
-            'messages.audio_data': {'$exists': True}
-        },
-        {'messages.$': 1}
-    )
-    if not conv or not conv.get('messages'):
-        return jsonify({'error': 'Audio not found or expired'}), 404
-    
-    msg = conv['messages'][0]
-    # Check if expired
-    if msg.get('expires_at'):
-        exp = datetime.fromisoformat(msg['expires_at'].replace('Z', '+00:00'))
-        if datetime.now(timezone.utc) > exp:
-            return jsonify({'error': 'Audio expired'}), 410
-    
-    return jsonify({'audio_data': msg.get('audio_data'), 'audio_duration': msg.get('audio_duration', 0)})
+    try:
+        # Find the conversation involving this user
+        conv = messages_collection.find_one(
+            {'participants': username, 'messages.msg_id': msg_id},
+            {'messages': 1, '_id': 0}
+        )
+        if not conv or not conv.get('messages'):
+            return jsonify({'error': 'Audio not found'}), 404
+        
+        # Find the specific message
+        msg = None
+        for m in conv['messages']:
+            if m.get('msg_id') == msg_id and m.get('audio_data'):
+                msg = m
+                break
+        
+        if not msg:
+            return jsonify({'error': 'Audio not found or expired'}), 404
+        
+        # Check if expired
+        if msg.get('expires_at'):
+            if isinstance(msg['expires_at'], str):
+                exp = datetime.fromisoformat(msg['expires_at'].replace('Z', '+00:00'))
+            else:
+                exp = msg['expires_at']
+            if datetime.now(timezone.utc) > exp:
+                return jsonify({'error': 'Audio expired'}), 410
+        
+        return jsonify({'audio_data': msg.get('audio_data'), 'audio_duration': msg.get('audio_duration', 0)})
+    except Exception as e:
+        log.error('Error fetching audio message: %s', e)
+        return jsonify({'error': 'Server error'}), 500
 
 @app.route('/api/admin/logs')
 def admin_logs():
