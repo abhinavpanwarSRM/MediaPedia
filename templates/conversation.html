@@ -157,11 +157,11 @@
     .ll-compose textarea { resize:none; height:80px; }
 
     @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.6;transform:scale(1.1);} }
-    .audio-msg { display:flex; align-items:center; gap:.6rem; background:rgba(255,255,255,.06); padding:.5rem .8rem; border-radius:12px; max-width:240px; }
-    .audio-play-btn { background:var(--primary); border:none; color:#fff; width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:1rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-    .audio-waveform { flex:1; height:28px; background:rgba(255,255,255,.08); border-radius:4px; position:relative; overflow:hidden; }
+    .audio-msg { display:flex; align-items:center; gap:.6rem; background:rgba(255,255,255,.06); padding:.5rem .8rem; border-radius:12px; max-width:240px; cursor:pointer; }
+    .audio-msg:hover { background:rgba(255,255,255,.08); }
+    .audio-waveform { flex:1; height:28px; background:rgba(255,255,255,.08); border-radius:4px; position:relative; overflow:hidden; min-width:100px; }
     .audio-progress { position:absolute; left:0; top:0; height:100%; background:var(--primary); width:0%; transition:width .1s linear; }
-    .audio-duration { font-size:.7rem; color:var(--muted); flex-shrink:0; }
+    .audio-duration { font-size:.7rem; color:var(--muted); flex-shrink:0; min-width:32px; text-align:right; }
     .ll-photo-preview { width:100%; max-height:160px; object-fit:cover; border-radius:10px;
                         display:none; margin-top:0.4rem; }
     .ll-song-result { display:flex; align-items:center; gap:0.6rem; padding:0.5rem;
@@ -501,7 +501,7 @@
         : '';
       const textHtml = msg.text ? escHtml(msg.text) : '';
       const audioHtml = msg.audio_data
-        ? `<div class="audio-msg"><button class="audio-play-btn" onclick="playAudio(this,'${msg.msg_id}')">▶</button><div class="audio-waveform"><div class="audio-progress" id="prog-${msg.msg_id}"></div></div><div class="audio-duration">${_fmtDur(msg.audio_duration||0)}</div></div>`
+        ? `<div class="audio-msg" onclick="playAudio(this,'${msg.msg_id}')"><div class="audio-waveform"><div class="audio-progress" id="prog-${msg.msg_id}"></div></div><div class="audio-duration" id="dur-${msg.msg_id}">${_fmtDur(msg.audio_duration||0)}</div></div>`
         : '';
       const tick = isMe ? `<span class="tick ${msg.read ? 'read' : ''}" id="tick-${msg.msg_id}">&#10003;&#10003;</span>` : '';
       const delBtn = isMe ? `<button class="del-btn" onclick="deleteMsg('${msg.msg_id}',this.closest('.msg-row'))" title="Delete">&#128465;</button>` : '';
@@ -629,10 +629,12 @@
 
     // ── Audio playback ─────────────────────────────────────────────────────────
     const _audioCache = {};
-    function playAudio(btn, msgId) {
+    const _audioIntervals = {};
+    function playAudio(container, msgId) {
       var audio;
       if (_audioCache[msgId]) {
         audio = _audioCache[msgId];
+        _togglePlayPause(audio, container, msgId);
       } else {
         // Fetch audio from backend (it returns base64)
         fetch('/api/messages/audio/' + msgId)
@@ -642,24 +644,59 @@
               var blob = _base64ToBlob(d.audio_data, 'audio/webm');
               audio = new Audio(URL.createObjectURL(blob));
               _audioCache[msgId] = audio;
-              _playAudioInstance(audio, btn, msgId);
+              _togglePlayPause(audio, container, msgId);
             }
           });
-        return;
       }
-      _playAudioInstance(audio, btn, msgId);
     }
 
-    function _playAudioInstance(audio, btn, msgId) {
-      if (!audio.paused) { audio.pause(); audio.currentTime=0; btn.textContent='▶'; return; }
-      btn.textContent = '⏸';
+    function _togglePlayPause(audio, container, msgId) {
+      // Stop all other playing audio
+      for (var id in _audioCache) {
+        if (id !== msgId && !_audioCache[id].paused) {
+          _audioCache[id].pause();
+          _audioCache[id].currentTime = 0;
+          if (_audioIntervals[id]) clearInterval(_audioIntervals[id]);
+          var otherProg = document.getElementById('prog-' + id);
+          var otherDur = document.getElementById('dur-' + id);
+          if (otherProg) otherProg.style.width = '0%';
+          if (otherDur) otherDur.textContent = _fmtDur(_audioCache[id].duration || 0);
+        }
+      }
+      
+      if (!audio.paused) {
+        audio.pause();
+        audio.currentTime = 0;
+        if (_audioIntervals[msgId]) clearInterval(_audioIntervals[msgId]);
+        var prog = document.getElementById('prog-' + msgId);
+        var durEl = document.getElementById('dur-' + msgId);
+        if (prog) prog.style.width = '0%';
+        if (durEl) durEl.textContent = _fmtDur(audio.duration || 0);
+        return;
+      }
+
       audio.play();
       var prog = document.getElementById('prog-' + msgId);
-      var iv = setInterval(function() {
-        if (prog && audio.duration) prog.style.width = (audio.currentTime / audio.duration * 100) + '%';
+      var durEl = document.getElementById('dur-' + msgId);
+      
+      _audioIntervals[msgId] = setInterval(function() {
+        if (prog && audio.duration) {
+          prog.style.width = (audio.currentTime / audio.duration * 100) + '%';
+        }
+        if (durEl && audio.duration) {
+          var remaining = Math.ceil(audio.duration - audio.currentTime);
+          durEl.textContent = _fmtDur(remaining);
+        }
       }, 100);
-      audio.onended = function() { btn.textContent='▶'; if(prog)prog.style.width='0%'; clearInterval(iv); };
-      audio.onpause = function() { btn.textContent='▶'; clearInterval(iv); };
+      
+      audio.onended = function() {
+        if (prog) prog.style.width = '0%';
+        if (durEl) durEl.textContent = _fmtDur(audio.duration || 0);
+        if (_audioIntervals[msgId]) clearInterval(_audioIntervals[msgId]);
+      };
+      audio.onpause = function() {
+        if (_audioIntervals[msgId]) clearInterval(_audioIntervals[msgId]);
+      };
     }
 
     function _base64ToBlob(b64, type) {
