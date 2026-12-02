@@ -311,12 +311,20 @@ def get_audio_message(msg_id):
         
         # Check if expired
         if msg.get('expires_at'):
-            if isinstance(msg['expires_at'], str):
-                exp = datetime.fromisoformat(msg['expires_at'].replace('Z', '+00:00'))
-            else:
-                exp = msg['expires_at']
-            if datetime.now(timezone.utc) > exp:
-                return jsonify({'error': 'Audio expired'}), 410
+            try:
+                if isinstance(msg['expires_at'], str):
+                    exp = datetime.fromisoformat(msg['expires_at'].replace('Z', '+00:00'))
+                else:
+                    # MongoDB datetime object - make it timezone-aware
+                    exp = msg['expires_at']
+                    if exp.tzinfo is None:
+                        exp = exp.replace(tzinfo=timezone.utc)
+                
+                if datetime.now(timezone.utc) > exp:
+                    return jsonify({'error': 'Audio expired'}), 410
+            except Exception as e:
+                log.error('Error parsing expires_at: %s', e)
+                # If we can't parse expiry, let it through rather than fail
         
         return jsonify({'audio_data': msg.get('audio_data'), 'audio_duration': msg.get('audio_duration', 0)})
     except Exception as e:
