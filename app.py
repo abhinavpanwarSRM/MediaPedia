@@ -3716,6 +3716,9 @@ def conversation(other_user):
                     m['created_at'] = (dt + IST).strftime('%Y-%m-%dT%H:%M:%S')
                 except Exception:
                     pass
+            # Strip audio base64 from initial load, keep metadata
+            if m.get('audio_data') and m['audio_data'] != True:
+                m['audio_data'] = True  # Flag that audio exists
     else:
         msgs = []
 

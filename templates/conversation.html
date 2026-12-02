@@ -274,6 +274,12 @@
           {% else %}
           <div class="bubble">
             {% if msg.media_url %}<img src="{{ msg.media_url }}" alt="" onclick="openLightbox('{{ msg.media_url }}')" onerror="this.style.display='none'">{% endif %}
+            {% if msg.audio_data %}
+            <div class="audio-msg" onclick="playAudio(this,'{{ msg.msg_id }}')">
+              <div class="audio-waveform"><div class="audio-progress" id="prog-{{ msg.msg_id }}"></div></div>
+              <div class="audio-duration" id="dur-{{ msg.msg_id }}">{{ '%d:%02d' % ((msg.audio_duration or 0) // 60, (msg.audio_duration or 0) % 60) }}</div>
+            </div>
+            {% endif %}
             {% if msg.text %}{{ msg.text }}{% endif %}
             <div class="bubble-time">{{ msg.created_at[11:16] }}{% if msg.sender == username %}<span class="tick {{ 'read' if msg.read else '' }}" id="tick-{{ msg.msg_id }}">&#10003;&#10003;</span>{% endif %}</div>
           </div>
