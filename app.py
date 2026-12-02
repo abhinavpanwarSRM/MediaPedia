@@ -2,6 +2,7 @@ import json
 import math
 import atexit
 import logging
+import re
 import requests as http_requests
 from push_utils import init_push, send_push
 from markupsafe import escape as _esc, Markup
@@ -10,7 +11,7 @@ from flask_socketio import SocketIO, join_room, leave_room, emit
 import pandas as pd
 import os
 from pymongo import MongoClient, DESCENDING
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import uuid
 from dotenv import load_dotenv
 from flask_bcrypt import Bcrypt
@@ -54,7 +55,6 @@ _root.addHandler(_log_buffer)
 app = Flask(__name__)
 import secrets as _secrets
 app.secret_key = os.getenv("SECRET_KEY") or _secrets.token_hex(32)
-from datetime import timedelta
 app.permanent_session_lifetime = timedelta(days=30)
 bcrypt = Bcrypt(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
@@ -1829,7 +1829,6 @@ def global_search():
     return jsonify(results[:15])
 
 # ===== IST timezone helper =====
-from datetime import timezone, timedelta
 _IST = timedelta(hours=5, minutes=30)
 
 def _to_ist_str(ts):
@@ -3872,7 +3871,6 @@ def conversation(other_user):
         conv = messages_collection.find_one({'participants': key}, {'_id': 0})
         msgs = conv.get('messages', []) if conv else []
         # Convert UTC timestamps to IST for display
-        from datetime import timezone, timedelta
         IST = timedelta(hours=5, minutes=30)
         for m in msgs:
             ts = m.get('created_at', '')
