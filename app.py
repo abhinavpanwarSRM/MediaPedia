@@ -216,6 +216,131 @@ def api_news():
         log.error('News API error: %s', e)
         return jsonify({'articles': [], 'error': str(e)}), 500
 
+@app.route('/api/messages/typing', methods=['POST'])
+def set_typing_status():
+    """Update typing status for a conversation."""
+    username = current_user()
+    if not username or messages_collection is None:
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    data = request.json or {}
+    to_user = data.get('to_user', '').strip()
+    is_typing = data.get('typing', False)
+    
+    if not to_user:
+        return jsonify({'error': 'Missing to_user'}), 400
+    
+    # Store typing status with timestamp (expires after 3 seconds)
+    key = f'typing:{username}:{to_user}'
+    if is_typing:
+        # Use a simple in-memory dict or Redis in production
+        # For now, store in a global dict with timestamp
+        if not hasattr(app, 'typing_status'):
+            app.typing_status = {}
+        app.typing_status[key] = datetime.now(timezone.utc)
+    else:
+        if hasattr(app, 'typing_status') and key in app.typing_status:
+            del app.typing_status[key]
+    
+    return jsonify({'success': True})
+
+@app.route('/api/messages/status')
+def get_conversation_status():
+    """Get typing and online status for a user."""
+    username = current_user()
+    if not username:
+        return jsonify({'typing': False, 'last_active': None})
+    
+    other_user = request.args.get('with', '').strip()
+    if not other_user:
+        return jsonify({'typing': False, 'last_active': None})
+    
+    # Check if other user is typing
+    typing_key = f'typing:{other_user}:{username}'
+    is_typing = False
+    if hasattr(app, 'typing_status') and typing_key in app.typing_status:
+        typing_time = app.typing_status[typing_key]
+        # Expire after 3 seconds
+        if (datetime.now(timezone.utc) - typing_time).total_seconds() < 3:
+            is_typing = True
+        else:
+            del app.typing_status[typing_key]
+    
+    # Get last activity from user's last message or last_active field
+    last_active = None
+    if messages_collection is not None:
+        # Check last message sent by other_user in this conversation
+        key = sorted([username, other_user])
+        conv = messages_collection.find_one(
+            {'participants': key, 'messages.sender': other_user},
+            {'messages': {'$slice': -1}}
+        )
+        if conv and conv.get('messages'):
+            last_msg = conv['messages'][-1]
+            last_active = last_msg.get('created_at')
+    
+    # Also check if user has an active session (you can enhance this with a last_active collection)
+    if users_collection is not None:
+        user_doc = users_collection.find_one(
+            {'username': other_user},
+            {'last_active': 1}
+        )
+        if user_doc and user_doc.get('last_active'):
+            user_last_active = user_doc['last_active']
+            if not last_active or user_last_active > last_active:
+                last_active = user_last_active
+    
+    return jsonify({
+        'typing': is_typing,
+        'last_active': last_active.isoformat() if last_active else None
+    })
+
+@app.route('/api/recommend', methods=['POST'])
+def api_recommend():
+    """Generate personalized recommendations based on user preferences."""
+    data = request.json or {}
+    content_type = data.get('type', 'Movies')
+    genres = data.get('genres', [])
+    duration_pref = data.get('duration', 'Any')
+    rating_pref = data.get('rating', '6+ (Decent)')
+    
+    # Parse rating
+    min_rating = float(rating_pref.split('+')[0])
+    
+    # Choose dataset
+    if content_type == 'Movies':
+        items = df.to_dict('records')
+        title_key, rating_key, runtime_key, genre_key, id_key = 'Movie Name', 'Rating', 'Runtime', 'Genre', 'ID'
+    else:
+        items = series_df.to_dict('records')
+        title_key, rating_key, runtime_key, genre_key, id_key = 'Title', 'Rating', 'Runtime', 'Genres', 'ID'
+    
+    # Filter by rating
+    filtered = [it for it in items if str(it.get(rating_key, '')).replace(',', '').replace('.', '').isdigit() and float(it.get(rating_key, 0)) >= min_rating]
+    
+    # Filter by genres
+    if genres and genres != ['Any']:
+        filtered = [it for it in filtered if any(g.lower() in str(it.get(genre_key, '')).lower() for g in genres)]
+    
+    # Filter by duration
+    if duration_pref != 'Any':
+        duration_map = {'Short (< 1hr)': (0, 60), 'Medium (1-2hrs)': (60, 120), 'Long (2+hrs)': (120, 999)}
+        min_dur, max_dur = duration_map.get(duration_pref, (0, 999))
+        filtered = [it for it in filtered if min_dur <= int(it.get(runtime_key, 0) or 0) <= max_dur]
+    
+    # Sort by rating descending
+    filtered.sort(key=lambda x: float(x.get(rating_key, 0) or 0), reverse=True)
+    
+    # Return top 50
+    result = [{
+        'id': it.get(id_key),
+        'title': it.get(title_key, 'Unknown'),
+        'rating': it.get(rating_key, 'N/A'),
+        'year': str(it.get('Year', ''))[:4] if content_type == 'Movies' else str(it.get('Years', ''))[:4]
+    } for it in filtered[:50]]
+    
+    return jsonify(result)
+
 @app.route('/api/users/search')
 def api_users_search():
     """Search users by username for autocomplete."""
@@ -3728,6 +3853,14 @@ def conversation(other_user):
     if username == other_user:
         return redirect('/messages')
 
+    # Update last_active timestamp
+    if users_collection is not None:
+        users_collection.update_one(
+            {'username': username},
+            {'$set': {'last_active': datetime.now(timezone.utc)}},
+            upsert=False
+        )
+
     # Mark messages from other_user as read
     if messages_collection is not None:
         key = sorted([username, other_user])
@@ -3773,6 +3906,14 @@ def send_message():
         return jsonify({'error': 'Not logged in'}), 401
     if messages_collection is None:
         return jsonify({'error': 'DB unavailable'}), 500
+
+    # Update last_active
+    if users_collection is not None:
+        users_collection.update_one(
+            {'username': username},
+            {'$set': {'last_active': datetime.now(timezone.utc)}},
+            upsert=False
+        )
 
     data = request.json or {}
     to = data.get('to', '').strip() or data.get('to_user', '').strip()
@@ -3882,6 +4023,14 @@ def poll_messages():
         return jsonify({'error': 'Not logged in'}), 401
     if messages_collection is None:
         return jsonify({'messages': []})
+
+    # Update last_active
+    if users_collection is not None:
+        users_collection.update_one(
+            {'username': username},
+            {'$set': {'last_active': datetime.now(timezone.utc)}},
+            upsert=False
+        )
 
     other = request.args.get('with', '').strip()
     after_id = request.args.get('after', '').strip()

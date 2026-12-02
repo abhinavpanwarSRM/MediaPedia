@@ -162,6 +162,25 @@
     .audio-waveform { flex:1; height:28px; background:rgba(255,255,255,.08); border-radius:4px; position:relative; overflow:hidden; min-width:100px; }
     .audio-progress { position:absolute; left:0; top:0; height:100%; background:var(--primary); width:0%; transition:width .1s linear; }
     .audio-duration { font-size:.7rem; color:var(--muted); flex-shrink:0; min-width:32px; text-align:right; }
+
+    /* Recommendation flow in chat */
+    .rec-bubble { background:linear-gradient(135deg,rgba(229,9,20,.15),rgba(255,107,107,.1)); padding:1rem 1.2rem; border-radius:12px; max-width:85%; border:1px solid rgba(229,9,20,.3); }
+    .rec-question { font-size:.95rem; font-weight:600; margin-bottom:.8rem; color:#fff; }
+    .rec-options { display:flex; flex-direction:column; gap:.5rem; }
+    .rec-option { padding:.5rem .8rem; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:8px; cursor:pointer; font-size:.85rem; transition:all .2s; text-align:left; color:#ddd; }
+    .rec-option:hover { background:rgba(229,9,20,.2); border-color:rgba(229,9,20,.5); }
+    .rec-option.selected { background:rgba(229,9,20,.3); border-color:var(--primary); color:#fff; font-weight:500; }
+    .rec-actions { display:flex; gap:.5rem; margin-top:.8rem; }
+    .rec-btn { padding:.45rem .9rem; border-radius:6px; font-size:.8rem; font-weight:600; cursor:pointer; border:none; transition:all .2s; }
+    .rec-btn-prev { background:rgba(255,255,255,.08); color:#aaa; }
+    .rec-btn-next { background:var(--primary); color:#fff; }
+    .rec-btn:disabled { opacity:.4; cursor:not-allowed; }
+    .rec-results { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:.6rem; margin-top:.8rem; }
+    .rec-card { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); border-radius:8px; padding:.6rem; cursor:pointer; transition:all .2s; }
+    .rec-card:hover { transform:translateY(-2px); border-color:var(--primary); box-shadow:0 4px 12px rgba(0,0,0,.3); }
+    .rec-card-title { font-size:.8rem; font-weight:600; margin-bottom:.3rem; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .rec-card-info { font-size:.7rem; color:var(--muted); }
+    .rec-card-rating { color:#ffd700; font-weight:600; }
     .ll-photo-preview { width:100%; max-height:160px; object-fit:cover; border-radius:10px;
                         display:none; margin-top:0.4rem; }
     .ll-song-result { display:flex; align-items:center; gap:0.6rem; padding:0.5rem;
@@ -216,6 +235,14 @@
                      color:rgba(255,255,255,0.4); font-size:1.2rem; cursor:pointer; }
     .ll-card-close:hover { color:#fff; }
     #ll-yt-player { display:none; }
+
+    /* Online status */
+    .peer-status { font-size:0.72rem; color:var(--muted); display:flex; align-items:center; gap:0.4rem; }
+    .online-dot { width:8px; height:8px; border-radius:50%; background:#1db954; animation:pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .peer-status.online { color:#1db954; }
+    .peer-status.away { color:#ffa500; }
+    .peer-status.offline { color:var(--muted); }
 
     .empty-conv { flex:1; display:flex; align-items:center; justify-content:center;
                   flex-direction:column; gap:0.5rem; color:var(--muted); }
@@ -460,6 +487,15 @@
     function sendMessage() {
       const text = input.value.trim();
       if (!text && !pendingImageUrl) return;
+      
+      // Check for /recommend command
+      if (text.toLowerCase() === '/recommend') {
+        input.value = '';
+        input.style.height = 'auto';
+        startRecommendationFlow();
+        return;
+      }
+      
       if (pendingImageUrl && pendingImageUrl.startsWith('data:')) {
         alert('Still uploading, please wait…'); return;
       }
@@ -574,6 +610,84 @@
         .catch(() => {});
     }
     const _polling = setInterval(pollMessages, 3000);
+    
+    // ── Typing & Online Status ────────────────────────────────────────────────
+    let _typingTimeout = null;
+    let _isTyping = false;
+
+    function handleTypingActivity() {
+      // Send typing status to backend
+      if (!_isTyping) {
+        _isTyping = true;
+        fetch('/api/messages/typing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to_user: OTHER, typing: true })
+        }).catch(() => {});
+      }
+
+      // Clear any existing timeout
+      clearTimeout(_typingTimeout);
+
+      // Stop typing after 2 seconds of inactivity
+      _typingTimeout = setTimeout(function() {
+        _isTyping = false;
+        fetch('/api/messages/typing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to_user: OTHER, typing: false })
+        }).catch(() => {});
+      }, 2000);
+    }
+
+    // Attach to input
+    input.addEventListener('input', handleTypingActivity);
+    input.addEventListener('keydown', handleTypingActivity);
+
+    // Poll for typing & online status
+    function pollStatus() {
+      fetch('/api/messages/status?with=' + encodeURIComponent(OTHER))
+        .then(r => r.json())
+        .then(data => {
+          // Update typing indicator
+          const typingDots = document.getElementById('typing-dots');
+          if (data.typing) {
+            typingDots.classList.add('show');
+          } else {
+            typingDots.classList.remove('show');
+          }
+
+          // Update online status
+          const statusEl = document.getElementById('peer-status');
+          const now = Date.now();
+          const lastSeen = data.last_active ? new Date(data.last_active).getTime() : 0;
+          const diffMins = Math.floor((now - lastSeen) / 60000);
+
+          if (diffMins < 2) {
+            statusEl.className = 'peer-status online';
+            statusEl.innerHTML = '<span class="online-dot"></span>Online';
+          } else if (diffMins < 10) {
+            statusEl.className = 'peer-status away';
+            statusEl.textContent = 'Active ' + diffMins + 'm ago';
+          } else if (diffMins < 60) {
+            statusEl.className = 'peer-status offline';
+            statusEl.textContent = 'Active ' + diffMins + 'm ago';
+          } else if (diffMins < 1440) {
+            const hours = Math.floor(diffMins / 60);
+            statusEl.className = 'peer-status offline';
+            statusEl.textContent = 'Active ' + hours + 'h ago';
+          } else {
+            const days = Math.floor(diffMins / 1440);
+            statusEl.className = 'peer-status offline';
+            statusEl.textContent = 'Active ' + days + 'd ago';
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Poll status every 3 seconds
+    pollStatus();
+    setInterval(pollStatus, 3000);
 
     // ── Voice recording ─────────────────────────────────────────────────────────
     let mediaRecorder = null;
@@ -997,6 +1111,155 @@
         playerVars: { autoplay:1, start: startSec, controls:0 },
         events: { onReady: e => e.target.playVideo() }
       });
+    }
+
+    input.focus();
+  </script>
+
+  <script>
+    // ── Recommendation Engine in Chat ──────────────────────────────────────────
+    const REC_QUESTIONS = [
+      { q: 'What do you want to watch?', options: ['Movies', 'TV Series'], key: 'type' },
+      { q: 'Pick genres (tap multiple)', options: ['Action', 'Comedy', 'Drama', 'Horror', 'Romance', 'Sci-Fi', 'Thriller', 'Animation', 'Documentary'], key: 'genres', multi: true },
+      { q: 'How much time?', options: ['Short (< 1hr)', 'Medium (1-2hrs)', 'Long (2+hrs)', 'Any'], key: 'duration' },
+      { q: 'Minimum rating?', options: ['6+ (Decent)', '7+ (Good)', '8+ (Great)', '9+ (Masterpiece)'], key: 'rating' }
+    ];
+
+    let recState = { step: 0, answers: {} };
+
+    function startRecommendationFlow() {
+      recState = { step: 0, answers: {} };
+      showRecQuestion();
+    }
+
+    function showRecQuestion() {
+      const q = REC_QUESTIONS[recState.step];
+      if (!q) { generateRecs(); return; }
+
+      const row = document.createElement('div');
+      row.className = 'msg-row mine';
+      row.dataset.msgId = 'rec-' + Date.now();
+      
+      const bubble = document.createElement('div');
+      bubble.className = 'rec-bubble';
+      bubble.innerHTML = `
+        <div class="rec-question">${q.q}</div>
+        <div class="rec-options" id="rec-opts-${recState.step}">
+          ${q.options.map((opt, i) => `<button class="rec-option" data-val="${opt}" onclick="selectRecOption(${recState.step}, '${escAttr(opt)}', ${!!q.multi})">${opt}</button>`).join('')}
+        </div>
+        <div class="rec-actions">
+          <button class="rec-btn rec-btn-prev" onclick="prevRecQuestion()" ${recState.step === 0 ? 'disabled' : ''}>← Back</button>
+          <button class="rec-btn rec-btn-next" id="rec-next-${recState.step}" onclick="nextRecQuestion()">Next →</button>
+        </div>
+      `;
+      
+      row.appendChild(bubble);
+      wrap.insertBefore(row, wrap.querySelector('.typing-row'));
+      scrollBottom(true);
+    }
+
+    function selectRecOption(step, val, multi) {
+      const container = document.getElementById('rec-opts-' + step);
+      const btn = Array.from(container.children).find(b => b.dataset.val === val);
+      if (!btn) return;
+
+      const q = REC_QUESTIONS[step];
+      if (multi) {
+        btn.classList.toggle('selected');
+        const selected = Array.from(container.querySelectorAll('.selected')).map(b => b.dataset.val);
+        recState.answers[q.key] = selected;
+      } else {
+        container.querySelectorAll('.rec-option').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        recState.answers[q.key] = val;
+      }
+    }
+
+    function prevRecQuestion() {
+      if (recState.step === 0) return;
+      wrap.querySelector(`.msg-row[data-msg-id^="rec-"]`)?.remove();
+      recState.step--;
+      showRecQuestion();
+    }
+
+    function nextRecQuestion() {
+      const q = REC_QUESTIONS[recState.step];
+      const ans = recState.answers[q.key];
+      if (!ans || (Array.isArray(ans) && ans.length === 0)) {
+        alert('Please select at least one option');
+        return;
+      }
+      wrap.querySelector(`.msg-row[data-msg-id^="rec-"]`)?.remove();
+      recState.step++;
+      showRecQuestion();
+    }
+
+    function generateRecs() {
+      const ans = recState.answers;
+      const row = document.createElement('div');
+      row.className = 'msg-row mine';
+      row.dataset.msgId = 'rec-loading';
+      row.innerHTML = '<div class="rec-bubble"><div class="rec-question">🔍 Finding perfect matches...</div></div>';
+      wrap.insertBefore(row, wrap.querySelector('.typing-row'));
+      scrollBottom(true);
+
+      fetch('/api/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ans)
+      })
+        .then(r => r.json())
+        .then(items => {
+          row.remove();
+          displayRecs(items);
+        })
+        .catch(() => {
+          row.innerHTML = '<div class="rec-bubble"><div class="rec-question">❌ Failed to load recommendations</div></div>';
+        });
+    }
+
+    function displayRecs(items) {
+      if (!items.length) {
+        const row = document.createElement('div');
+        row.className = 'msg-row mine';
+        row.innerHTML = '<div class="rec-bubble"><div class="rec-question">No matches found. Try different filters!</div></div>';
+        wrap.insertBefore(row, wrap.querySelector('.typing-row'));
+        scrollBottom(true);
+        return;
+      }
+
+      const row = document.createElement('div');
+      row.className = 'msg-row mine';
+      row.dataset.msgId = 'rec-results';
+      
+      const bubble = document.createElement('div');
+      bubble.className = 'rec-bubble';
+      bubble.style.maxWidth = '95%';
+      bubble.innerHTML = `
+        <div class="rec-question">🎬 Found ${items.length} recommendations</div>
+        <div class="rec-results">
+          ${items.slice(0, 12).map(it => {
+            const url = recState.answers.type === 'Movies' ? `/movie/${it.id}` : `/series/${it.id}`;
+            return `<a href="${url}" class="rec-card" target="_blank">
+              <div class="rec-card-title">${escHtml(it.title)}</div>
+              <div class="rec-card-info">
+                <span class="rec-card-rating">⭐ ${it.rating}</span> · ${it.year || 'N/A'}
+              </div>
+            </a>`;
+          }).join('')}
+        </div>
+      `;
+      
+      row.appendChild(bubble);
+      wrap.insertBefore(row, wrap.querySelector('.typing-row'));
+      scrollBottom(true);
+
+      // Send notification to other user
+      fetch('/api/messages/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: OTHER, text: `🎬 ${ME} shared ${items.length} recommendations with you! Type /recommend to find yours.` })
+      }).then(() => pollMessages());
     }
 
     input.focus();
