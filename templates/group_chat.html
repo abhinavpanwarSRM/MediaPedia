@@ -134,9 +134,24 @@
     .group-members {
       font-size: 0.75rem;
       color: var(--whatsapp-gray);
+      cursor: pointer;
+      transition: color 0.2s;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .group-members:hover {
+      color: var(--whatsapp-green);
+    }
+    .group-members-details {
+      display: none;
+    }
+    .group-members.expanded {
+      white-space: normal;
+      overflow: visible;
+    }
+    .group-members.expanded .group-members-details {
+      display: inline;
     }
 
     .online-dot {
@@ -1316,9 +1331,9 @@
 
     <div class="group-info">
       <div class="group-name">{{ group.name }}</div>
-      <div class="group-members" id="members-line">
+      <div class="group-members" id="members-line" onclick="toggleMembersInfo()">
         <span id="member-count">{{ group.members | length }}</span> members
-        · {{ group.members | join(', ') }}
+        <span class="group-members-details" id="members-details"></span>
       </div>
     </div>
 
@@ -3456,16 +3471,36 @@
         .then(d => {
           const online = new Set(d.online || []);
           const line = document.getElementById('members-line');
-          if (!line) return;
-          const parts = line.textContent.replace(/\s+/g, ' ').trim().split('·');
-          const membersPart = parts[1] ? parts[1].trim() : '';
-          const members = membersPart.split(',').map(m => m.trim()).filter(Boolean);
-          const count = members.length || parseInt(document.getElementById('member-count')?.textContent || '0');
-          const names = members.map(m => {
-            const isOnline = online.has(m);
-            return isOnline
-              ? `<span style="color:#fff"><span class="online-dot"></span>${escHtml(m)}</span>`
-              : `<span>${escHtml(m)}</span>`;
+          const detailsSpan = document.getElementById('members-details');
+          if (!line || !detailsSpan) return;
+          
+          const members = {{ group.members | tojson }};
+          const count = members.length;
+          const memberCountSpan = document.getElementById('member-count');
+          if (memberCountSpan) memberCountSpan.textContent = count;
+          
+          // Only show details if expanded
+          if (line.classList.contains('expanded')) {
+            const onlineCount = online.size;
+            const names = members.map(m => {
+              const isOnline = online.has(m);
+              return isOnline
+                ? `<span style="color:#fff"><span class="online-dot"></span>${escHtml(m)}</span>`
+                : `<span>${escHtml(m)}</span>`;
+            }).join(', ');
+            detailsSpan.innerHTML = ` · ${onlineCount > 0 ? `<span style="color:var(--whatsapp-green)">${onlineCount} online</span> · ` : ''}${names}`;
+          } else {
+            detailsSpan.textContent = '';
+          }
+        }).catch(() => {});
+    }
+    
+    function toggleMembersInfo() {
+      const line = document.getElementById('members-line');
+      if (!line) return;
+      line.classList.toggle('expanded');
+      pollOnline();
+    }
           }).join(', ');
           const onlineCount = online.size;
           line.innerHTML = `<span id="member-count">${count}</span> members · ${onlineCount > 0 ? `<span style="color:var(--whatsapp-green)">${onlineCount} online</span> · ` : ''}${names}`;
