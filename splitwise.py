@@ -1142,3 +1142,42 @@ def delete_splitwise_group(group_id):
     sw_groups_col.delete_one({'group_id': group_id})
     
     return jsonify({'success': True})
+
+
+@splitwise_bp.route('/api/sw/groups/<group_id>/cover', methods=['POST'])
+def upload_cover_photo(group_id):
+    """Upload cover photo for a Splitwise group."""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    g = sw_groups_col.find_one({'group_id': group_id, 'members': username})
+    if not g:
+        return jsonify({'error': 'Group not found'}), 404
+    
+    from flask import request
+    file = request.files.get('file')
+    if not file:
+        return jsonify({'error': 'No file provided'}), 400
+    
+    # Use the same image upload as group chat
+    try:
+        from app import handle_image_upload
+        url = handle_image_upload(file)
+        sw_groups_col.update_one({'group_id': group_id}, {'$set': {'cover_photo': url}})
+        return jsonify({'success': True, 'url': url})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@splitwise_bp.route('/api/sw/groups/<group_id>/cover', methods=['DELETE'])
+def remove_cover_photo(group_id):
+    """Remove cover photo from a Splitwise group."""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    g = sw_groups_col.find_one({'group_id': group_id, 'members': username})
+    if not g:
+        return jsonify({'error': 'Group not found'}), 404
+    
+    sw_groups_col.update_one({'group_id': group_id}, {'$unset': {'cover_photo': ''}})
+    return jsonify({'success': True})

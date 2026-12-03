@@ -1533,17 +1533,23 @@
   <!-- EXPENSES MODAL -->
   <div id="expenses-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:300;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(4px);">
     <div style="background:var(--whatsapp-header);border-radius:12px;padding:1.2rem;width:100%;max-width:600px;max-height:88vh;display:flex;flex-direction:column;gap:0.75rem;">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:0.5rem;border-bottom:1px solid var(--whatsapp-border);">
-        <h3 style="font-size:0.95rem;font-weight:600;color:#fff;display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-wallet" style="color:var(--whatsapp-green)"></i> Group Expenses</h3>
-        <div style="display:flex;gap:0.3rem;align-items:center;">
-          <button onclick="openGroupSettings()" style="background:rgba(255,255,255,0.08);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.5rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;margin-right:0.3rem;" title="Group Settings"><i class="fas fa-cog"></i></button>
-          <button onclick="showExpenseTab('summary')" id="tab-summary" class="expense-tab active" style="background:rgba(0,168,132,0.2);border:none;color:var(--whatsapp-green);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Summary</button>
-          <button onclick="showExpenseTab('list')" id="tab-list" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Expenses</button>
-          <button onclick="showExpenseTab('graphs')" id="tab-graphs" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Charts</button>
-          <button onclick="showExpenseTab('history')" id="tab-history" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Payments</button>
-          <button onclick="closeExpenses()" style="background:none;border:none;color:var(--whatsapp-gray);font-size:1.1rem;cursor:pointer;padding:4px;border-radius:50%;transition:all 0.2s;width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin-left:0.3rem;"><i class="fas fa-times"></i></button>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:0.5rem;border-bottom:1px solid var(--whatsapp-border);flex-wrap:wrap;gap:0.5rem;">
+        <h3 style="font-size:0.95rem;font-weight:600;color:#fff;display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-wallet" style="color:var(--whatsapp-green)"></i> <span class="exp-title-text">Group Expenses</span></h3>
+        <div style="display:flex;gap:0.3rem;align-items:center;flex-wrap:wrap;">
+          <button onclick="openGroupSettings()" style="background:rgba(255,255,255,0.08);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.5rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;" title="Group Settings"><i class="fas fa-cog"></i></button>
+          <button onclick="showExpenseTab('summary')" id="tab-summary" class="expense-tab active" style="background:rgba(0,168,132,0.2);border:none;color:var(--whatsapp-green);border-radius:6px;padding:0.3rem 0.5rem;font-size:0.7rem;cursor:pointer;transition:all 0.2s;white-space:nowrap;">Summary</button>
+          <button onclick="showExpenseTab('list')" id="tab-list" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.5rem;font-size:0.7rem;cursor:pointer;transition:all 0.2s;white-space:nowrap;">Expenses</button>
+          <button onclick="showExpenseTab('graphs')" id="tab-graphs" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.5rem;font-size:0.7rem;cursor:pointer;transition:all 0.2s;white-space:nowrap;">Charts</button>
+          <button onclick="showExpenseTab('history')" id="tab-history" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.5rem;font-size:0.7rem;cursor:pointer;transition:all 0.2s;white-space:nowrap;">Payments</button>
+          <button onclick="closeExpenses()" style="background:none;border:none;color:var(--whatsapp-gray);font-size:1.1rem;cursor:pointer;padding:4px;border-radius:50%;transition:all 0.2s;width:28px;height:28px;display:flex;align-items:center;justify-content:center;"><i class="fas fa-times"></i></button>
         </div>
       </div>
+      <style>
+        @media (max-width: 500px) {
+          .exp-title-text { display: none; }
+          .expense-tab { padding: 0.3rem 0.4rem !important; font-size: 0.65rem !important; }
+        }
+      </style>
       <div id="expenses-content" style="overflow-y:auto;flex:1;"></div>
     </div>
   </div>
