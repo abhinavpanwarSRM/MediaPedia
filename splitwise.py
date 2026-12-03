@@ -1123,7 +1123,7 @@ def unlink_chat_group(group_id):
 
 
 @splitwise_bp.route('/api/sw/groups/<group_id>', methods=['DELETE'])
-def delete_group(group_id):
+def delete_splitwise_group(group_id):
     """Delete a Splitwise group and unlink from chat if linked."""
     username = _current_user()
     if not username:
