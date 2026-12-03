@@ -202,8 +202,8 @@
     {% endif %}
   </div>
 
-  <div class="hero">
-    <a href="/authors_choice_music" style="position:absolute;top:1.5rem;right:1.5rem;background:rgba(255,255,255,0.08);border:1px solid var(--border);border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:1.3rem;text-decoration:none;transition:all 0.3s;z-index:10;" title="Music Collection">
+  <div class="hero" style="position:relative;">
+    <a href="/authors_choice_music" style="position:absolute;top:1.5rem;right:1.5rem;background:rgba(255,255,255,0.08);border:1px solid var(--border);border-radius:50%;width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--primary);font-size:1.3rem;text-decoration:none;transition:all 0.3s;z-index:5;" title="Music Collection" onmouseover="this.style.background='rgba(229,9,20,0.15)';this.style.transform='scale(1.1)'" onmouseout="this.style.background='rgba(255,255,255,0.08)';this.style.transform='scale(1)'">
       🎵
     </a>
     {% if author_avatar %}
