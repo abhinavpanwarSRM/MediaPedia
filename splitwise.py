@@ -174,6 +174,7 @@ def create_group():
     data = request.json or {}
     name = data.get('name', '').strip()[:60]
     members = list({username} | {m.strip() for m in data.get('members', []) if m.strip()})
+    chat_group_id = data.get('chat_group_id', '').strip()  # NEW: Link to chat group
     if not name:
         return jsonify({'error': 'Group name required'}), 400
     if users_col is not None:
@@ -186,7 +187,8 @@ def create_group():
         'name': name,
         'members': members,
         'created_by': username,
-        'created_at': _now()
+        'created_at': _now(),
+        'chat_group_id': chat_group_id if chat_group_id else None  # NEW
     }
     sw_groups_col.insert_one(doc)
     for m in members:
@@ -705,3 +707,370 @@ def get_mutual_followers():
     followers = {f['follower'] for f in follows_col.find({'following': username})}
     mutuals = following & followers
     return jsonify([{'username': m} for m in mutuals])
+
+
+# ── Chat Group Integration ───────────────────────────────────────────────────
+
+@splitwise_bp.route('/api/sw/link_chat_group', methods=['POST'])
+def link_chat_group():
+    """Link a splitwise group to a chat group"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    data = request.json or {}
+    sw_group_id = data.get('sw_group_id', '').strip()
+    chat_group_id = data.get('chat_group_id', '').strip()
+    if not sw_group_id or not chat_group_id:
+        return jsonify({'error': 'Both group IDs required'}), 400
+    
+    g = sw_groups_col.find_one({'group_id': sw_group_id, 'members': username})
+    if not g:
+        return jsonify({'error': 'Splitwise group not found or access denied'}), 404
+    
+    sw_groups_col.update_one({'group_id': sw_group_id}, {'$set': {'chat_group_id': chat_group_id}})
+    return jsonify({'success': True, 'message': 'Groups linked successfully'})
+
+
+@splitwise_bp.route('/api/sw/chat_group/<chat_group_id>/expenses', methods=['GET'])
+def get_chat_group_expenses(chat_group_id):
+    """Get all expenses for a chat group"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    
+    # Find splitwise group linked to this chat group
+    sw_group = sw_groups_col.find_one({'chat_group_id': chat_group_id, 'members': username})
+    if not sw_group:
+        return jsonify({'error': 'No linked expense group found', 'has_group': False}), 404
+    
+    group_id = sw_group['group_id']
+    
+    # Get expenses
+    expenses = list(sw_expenses_col.find({'group_id': group_id}, {'_id': 0}).sort('date', -1).limit(50))
+    
+    # Get balances
+    net, transactions = _compute_balances(group_id)
+    
+    # Get settlements
+    settlements = list(sw_settlements_col.find({'group_id': group_id}, {'_id': 0}).sort('settled_at', -1).limit(20))
+    
+    # Calculate stats
+    total_expenses = sum(e.get('amount', 0) for e in expenses)
+    my_share = sum(e.get('member_shares', {}).get(username, 0) for e in expenses)
+    my_paid = sum(e.get('amount', 0) for e in expenses if e.get('paid_by') == username)
+    
+    return jsonify({
+        'has_group': True,
+        'sw_group': {
+            'group_id': group_id,
+            'name': sw_group.get('name'),
+            'members': sw_group.get('members', [])
+        },
+        'expenses': expenses,
+        'balances': {'net': net, 'transactions': transactions},
+        'settlements': settlements,
+        'stats': {
+            'total': round(total_expenses, 2),
+            'my_share': round(my_share, 2),
+            'my_paid': round(my_paid, 2),
+            'my_balance': round(net.get(username, 0), 2)
+        }
+    })
+
+
+@splitwise_bp.route('/api/sw/chat_group/<chat_group_id>/add_expense', methods=['POST'])
+def add_expense_to_chat_group(chat_group_id):
+    """Add expense directly from chat group"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    
+    # Find linked splitwise group
+    sw_group = sw_groups_col.find_one({'chat_group_id': chat_group_id, 'members': username})
+    if not sw_group:
+        return jsonify({'error': 'No linked expense group. Create one first.'}), 404
+    
+    group_id = sw_group['group_id']
+    data = request.json or {}
+    
+    # Use existing add_expense logic
+    desc = data.get('description', '').strip()[:200]
+    try:
+        amount = round(float(data.get('amount', 0)), 2)
+        if math.isnan(amount) or math.isinf(amount):
+            raise ValueError
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid amount'}), 400
+    if amount <= 0:
+        return jsonify({'error': 'Amount must be positive'}), 400
+    
+    paid_by = data.get('paid_by', username).strip()
+    if paid_by not in sw_group['members']:
+        return jsonify({'error': 'paid_by must be a group member'}), 400
+    
+    category = data.get('category', 'other')
+    if category not in CATEGORIES:
+        category = 'other'
+    
+    date = data.get('date', _now()[:10])
+    split_among_req = [m.strip() for m in data.get('split_among', sw_group['members']) if m.strip()]
+    if not split_among_req:
+        return jsonify({'error': 'split_among cannot be empty'}), 400
+    
+    for m in split_among_req:
+        if m not in sw_group['members']:
+            return jsonify({'error': f'split_among member "{m}" is not in the group'}), 400
+    
+    member_shares, err = _parse_splits(data, amount, sw_group['members'])
+    if err:
+        return jsonify({'error': err}), 400
+    
+    image_url = data.get('image_url', '').strip()[:500]
+    if image_url and not image_url.startswith(('http://', 'https://', '/api/img/')):
+        image_url = ''
+    
+    expense_id = str(uuid.uuid4())[:10]
+    doc = {
+        'expense_id': expense_id,
+        'group_id': group_id,
+        'description': desc or 'Expense',
+        'amount': amount,
+        'paid_by': paid_by,
+        'split_among': list(member_shares.keys()),
+        'member_shares': member_shares,
+        'split_type': data.get('split_type', 'equal'),
+        'category': category,
+        'date': date,
+        'image_url': image_url,
+        'created_by': username,
+        'created_at': _now()
+    }
+    sw_expenses_col.insert_one(doc)
+    doc.pop('_id', None)
+    
+    # Notify other group members
+    for m in sw_group['members']:
+        if m != username:
+            send_push(m, {
+                'title': f'💸 {username} added an expense',
+                'body': f'{desc or "Expense"} — ₹{amount:.2f}',
+                'url': f'/group/{chat_group_id}',
+                'tag': f'expense-{group_id}'
+            })
+    
+    return jsonify({**doc, 'success': True}), 201
+
+
+@splitwise_bp.route('/api/sw/chat_group/<chat_group_id>/settle', methods=['POST'])
+def settle_in_chat_group(chat_group_id):
+    """Settle up directly from chat group"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    
+    sw_group = sw_groups_col.find_one({'chat_group_id': chat_group_id, 'members': username})
+    if not sw_group:
+        return jsonify({'error': 'No linked expense group'}), 404
+    
+    group_id = sw_group['group_id']
+    data = request.json or {}
+    to_user = data.get('to_user', '').strip()
+    
+    try:
+        amount = round(float(data.get('amount', 0)), 2)
+        if math.isnan(amount) or math.isinf(amount):
+            raise ValueError
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid amount'}), 400
+    
+    if amount <= 0:
+        return jsonify({'error': 'Amount must be positive'}), 400
+    if to_user not in sw_group['members']:
+        return jsonify({'error': 'to_user must be a group member'}), 400
+    
+    note = (data.get('note') or '').strip()[:200]
+    doc = {
+        'settlement_id': str(uuid.uuid4())[:10],
+        'group_id': group_id,
+        'from_user': username,
+        'to_user': to_user,
+        'amount': amount,
+        'note': note or 'Settled from chat',
+        'settled_at': _now()
+    }
+    sw_settlements_col.insert_one(doc)
+    
+    # Notify
+    send_push(to_user, {
+        'title': f'✅ {username} paid you',
+        'body': f'₹{amount:.2f} settled',
+        'url': f'/group/{chat_group_id}',
+        'tag': f'settle-{group_id}'
+    })
+    
+    return jsonify({'success': True, 'settlement_id': doc['settlement_id']}), 201
+
+
+@splitwise_bp.route('/api/sw/chat_group/<chat_group_id>/expense/<expense_id>', methods=['DELETE'])
+def delete_expense_from_chat(chat_group_id, expense_id):
+    """Delete expense from chat"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    
+    sw_group = sw_groups_col.find_one({'chat_group_id': chat_group_id, 'members': username})
+    if not sw_group:
+        return jsonify({'error': 'No linked expense group'}), 404
+    
+    group_id = sw_group['group_id']
+    exp = sw_expenses_col.find_one({'expense_id': expense_id, 'group_id': group_id})
+    
+    if not exp:
+        return jsonify({'error': 'Expense not found'}), 404
+    if exp['created_by'] != username and sw_group.get('created_by') != username:
+        return jsonify({'error': 'Not authorized'}), 403
+    
+    sw_expenses_col.delete_one({'expense_id': expense_id})
+    return jsonify({'success': True})
+
+
+@splitwise_bp.route('/api/sw/chat_group/<chat_group_id>/expense/<expense_id>', methods=['PUT'])
+def edit_expense_from_chat(chat_group_id, expense_id):
+    """Edit expense from chat"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    
+    sw_group = sw_groups_col.find_one({'chat_group_id': chat_group_id, 'members': username})
+    if not sw_group:
+        return jsonify({'error': 'No linked expense group'}), 404
+    
+    group_id = sw_group['group_id']
+    exp = sw_expenses_col.find_one({'expense_id': expense_id, 'group_id': group_id})
+    
+    if not exp:
+        return jsonify({'error': 'Expense not found'}), 404
+    if exp['created_by'] != username and sw_group.get('created_by') != username:
+        return jsonify({'error': 'Not authorized'}), 403
+    
+    data = request.json or {}
+    desc = data.get('description', exp['description']).strip()[:200]
+    
+    try:
+        amount = round(float(data.get('amount', exp['amount'])), 2)
+        if math.isnan(amount) or math.isinf(amount):
+            raise ValueError
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid amount'}), 400
+    
+    if amount <= 0:
+        return jsonify({'error': 'Amount must be positive'}), 400
+    
+    paid_by = data.get('paid_by', exp['paid_by']).strip()
+    if paid_by not in sw_group['members']:
+        return jsonify({'error': 'paid_by must be a group member'}), 400
+    
+    category = data.get('category', exp.get('category', 'other'))
+    if category not in CATEGORIES:
+        category = 'other'
+    
+    date = data.get('date', exp.get('date', _now()[:10]))
+    
+    split_among_req = [m.strip() for m in data.get('split_among', exp.get('split_among', sw_group['members'])) if m.strip()]
+    if not split_among_req:
+        return jsonify({'error': 'split_among cannot be empty'}), 400
+    
+    for m in split_among_req:
+        if m not in sw_group['members']:
+            return jsonify({'error': f'split_among member "{m}" is not in the group'}), 400
+    
+    member_shares, err = _parse_splits(data, amount, sw_group['members'])
+    if err:
+        return jsonify({'error': err}), 400
+    
+    image_url = data.get('image_url', exp.get('image_url', '')).strip()[:500]
+    if image_url and not image_url.startswith(('http://', 'https://', '/api/img/')):
+        image_url = ''
+    
+    update = {
+        'description': desc or 'Expense',
+        'amount': amount,
+        'paid_by': paid_by,
+        'split_among': list(member_shares.keys()),
+        'member_shares': member_shares,
+        'split_type': data.get('split_type', exp.get('split_type', 'equal')),
+        'category': category,
+        'date': date,
+        'image_url': image_url,
+    }
+    
+    sw_expenses_col.update_one({'expense_id': expense_id}, {'$set': update})
+    
+    # Notify group members about edit
+    for m in sw_group['members']:
+        if m != username:
+            send_push(m, {
+                'title': f'✏️ {username} edited an expense',
+                'body': f'{desc or "Expense"} — ₹{amount:.2f}',
+                'url': f'/group/{chat_group_id}',
+                'tag': f'expense-edit-{group_id}'
+            })
+    
+    return jsonify({'success': True, **update})
+
+
+@splitwise_bp.route('/api/sw/chat_group/<chat_group_id>/stats', methods=['GET'])
+def get_chat_group_stats(chat_group_id):
+    """Get detailed stats and graphs data"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    
+    sw_group = sw_groups_col.find_one({'chat_group_id': chat_group_id, 'members': username})
+    if not sw_group:
+        return jsonify({'error': 'No linked expense group', 'has_group': False}), 404
+    
+    group_id = sw_group['group_id']
+    expenses = list(sw_expenses_col.find({'group_id': group_id}, {'_id': 0}))
+    
+    # Category breakdown
+    category_totals = {}
+    for exp in expenses:
+        cat = exp.get('category', 'other')
+        category_totals[cat] = category_totals.get(cat, 0) + exp.get('amount', 0)
+    
+    # Member spending
+    member_spending = {}
+    for exp in expenses:
+        member = exp.get('paid_by')
+        member_spending[member] = member_spending.get(member, 0) + exp.get('amount', 0)
+    
+    # Monthly breakdown (last 6 months)
+    from datetime import datetime, timedelta
+    monthly_totals = {}
+    for exp in expenses:
+        date_str = exp.get('date', exp.get('created_at', ''))[:7]  # YYYY-MM
+        monthly_totals[date_str] = monthly_totals.get(date_str, 0) + exp.get('amount', 0)
+    
+    return jsonify({
+        'categories': {k: round(v, 2) for k, v in category_totals.items()},
+        'member_spending': {k: round(v, 2) for k, v in member_spending.items()},
+        'monthly': {k: round(v, 2) for k, v in sorted(monthly_totals.items())[-6:]}
+    })
+
+
+@splitwise_bp.route('/api/sw/chat_group/<chat_group_id>/settlements', methods=['GET'])
+def get_chat_group_settlements(chat_group_id):
+    """Get settlement history for chat group"""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    
+    sw_group = sw_groups_col.find_one({'chat_group_id': chat_group_id, 'members': username})
+    if not sw_group:
+        return jsonify({'error': 'No linked expense group'}), 404
+    
+    group_id = sw_group['group_id']
+    settlements = list(sw_settlements_col.find({'group_id': group_id}, {'_id': 0}).sort('settled_at', -1).limit(50))
+    
+    return jsonify({'settlements': settlements})

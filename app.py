@@ -1716,12 +1716,71 @@ def user_profile(username):
             avatar_url = user_doc.get('avatar_url', '')
             birthdate = user_doc.get('birthdate', '')
 
+    # Splitwise data
+    splitwise_summary = None
+    if db is not None:
+        sw_groups_col = db.sw_groups
+        sw_expenses_col = db.sw_expenses
+        sw_settlements_col = db.sw_settlements
+        
+        # Get all groups user is part of
+        user_groups = list(sw_groups_col.find({'members': username}, {'_id': 0}))
+        
+        if user_groups:
+            total_owed_to_user = 0  # Others owe this user
+            total_user_owes = 0      # This user owes others
+            group_balances = []
+            
+            for group in user_groups:
+                group_id = group['group_id']
+                
+                # Get expenses and settlements for this group
+                expenses = list(sw_expenses_col.find({'group_id': group_id}, {'_id': 0}))
+                settlements = list(sw_settlements_col.find({'group_id': group_id}, {'_id': 0}))
+                
+                # Calculate net balance for user in this group
+                net = {}
+                for exp in expenses:
+                    paid_by = exp['paid_by']
+                    member_shares = exp.get('member_shares', {})
+                    for member, share in member_shares.items():
+                        if member == paid_by:
+                            continue
+                        net[paid_by] = net.get(paid_by, 0) + share
+                        net[member] = net.get(member, 0) - share
+                
+                for s in settlements:
+                    net[s['from_user']] = net.get(s['from_user'], 0) + s['amount']
+                    net[s['to_user']] = net.get(s['to_user'], 0) - s['amount']
+                
+                user_balance = net.get(username, 0)
+                
+                if abs(user_balance) > 0.01:  # Only show if significant balance
+                    group_balances.append({
+                        'group_name': group['name'],
+                        'balance': round(user_balance, 2)
+                    })
+                
+                if user_balance > 0:
+                    total_owed_to_user += user_balance
+                elif user_balance < 0:
+                    total_user_owes += abs(user_balance)
+            
+            splitwise_summary = {
+                'total_owed': round(total_owed_to_user, 2),
+                'total_owes': round(total_user_owes, 2),
+                'net_balance': round(total_owed_to_user - total_user_owes, 2),
+                'groups': group_balances,
+                'group_count': len(user_groups)
+            }
+
     return render_template('profile.html', username=username, comments=user_comments,
                            total_likes=total_likes, avg_rating=avg_rating,
                            followers=followers, following=following,
                            is_following=is_following, viewer=viewer,
                            user_lists=user_lists, bio=bio, avatar_url=avatar_url,
                            birthdate=birthdate,
+                           splitwise_summary=splitwise_summary,
                            twitch_url='https://twitch.tv/'+username.split('(twitch)')[0] if username.endswith('(twitch)') else '')
 
 # ===== Hot Takes Feed =====

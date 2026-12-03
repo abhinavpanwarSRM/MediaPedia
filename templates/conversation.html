@@ -1220,46 +1220,54 @@
 
     function displayRecs(items) {
       if (!items.length) {
-        const row = document.createElement('div');
-        row.className = 'msg-row mine';
-        row.innerHTML = '<div class="rec-bubble"><div class="rec-question">No matches found. Try different filters!</div></div>';
-        wrap.insertBefore(row, wrap.querySelector('.typing-row'));
-        scrollBottom(true);
+        // Send "no results" message
+        fetch('/api/messages/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            to: OTHER, 
+            text: '🔍 No matches found. Try different filters!'
+          })
+        }).then(r => r.json()).then(msg => {
+          appendMessage(msg);
+          lastMsgId = msg.msg_id;
+        });
         return;
       }
 
-      const row = document.createElement('div');
-      row.className = 'msg-row mine';
-      row.dataset.msgId = 'rec-results';
+      // Format results as text message with clickable links
+      const contentType = recState.answers.type || 'Movies';
+      const topItems = items.slice(0, 12);
+      let textMsg = `🎬 Found ${items.length} ${contentType.toLowerCase()} recommendations:\n\n`;
+      topItems.forEach((it, i) => {
+        const url = contentType === 'Movies' ? `/movie/${it.id}` : `/series/${it.id}`;
+        textMsg += `${i+1}. ${it.title} ⭐${it.rating} (${it.year || 'N/A'})\n   ${window.location.origin}${url}\n\n`;
+      });
       
-      const bubble = document.createElement('div');
-      bubble.className = 'rec-bubble';
-      bubble.style.maxWidth = '95%';
-      bubble.innerHTML = `
-        <div class="rec-question">🎬 Found ${items.length} recommendations</div>
-        <div class="rec-results">
-          ${items.slice(0, 12).map(it => {
-            const url = recState.answers.type === 'Movies' ? `/movie/${it.id}` : `/series/${it.id}`;
-            return `<a href="${url}" class="rec-card" target="_blank">
-              <div class="rec-card-title">${escHtml(it.title)}</div>
-              <div class="rec-card-info">
-                <span class="rec-card-rating">⭐ ${it.rating}</span> · ${it.year || 'N/A'}
-              </div>
-            </a>`;
-          }).join('')}
-        </div>
-      `;
-      
-      row.appendChild(bubble);
-      wrap.insertBefore(row, wrap.querySelector('.typing-row'));
-      scrollBottom(true);
-
-      // Send notification to other user
+      // Send the recommendations as a regular text message
       fetch('/api/messages/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: OTHER, text: `🎬 ${ME} shared ${items.length} recommendations with you! Type /recommend to find yours.` })
-      }).then(() => pollMessages());
+        body: JSON.stringify({ 
+          to: OTHER, 
+          text: textMsg
+        })
+      }).then(r => r.json()).then(msg => {
+        if (msg.error) { 
+          alert(msg.error); 
+          return; 
+        }
+        appendMessage(msg);
+        lastMsgId = msg.msg_id;
+        document.getElementById('empty-conv')?.remove();
+      }).catch(() => {
+        alert('Failed to send recommendations');
+      });
+    }   lastMsgId = msg.msg_id;
+        document.getElementById('empty-conv')?.remove();
+      }).catch(() => {
+        alert('Failed to send recommendations');
+      });
     }
 
     input.focus();

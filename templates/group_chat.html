@@ -1323,6 +1323,9 @@
     </div>
 
     <div class="header-actions">
+      <button class="header-btn" onclick="openExpenses()" title="Group expenses">
+        <i class="fas fa-wallet"></i>
+      </button>
       <button class="header-btn" onclick="openTrip()" title="Trip tracker">
         <i class="fas fa-route"></i>
       </button>
@@ -1341,6 +1344,7 @@
         <i class="fas fa-ellipsis-v"></i>
       </button>
       <div id="header-overflow-menu">
+        <button class="overflow-item" onclick="openExpenses();closeHeaderMenu()"><i class="fas fa-wallet"></i> Group Expenses</button>
         <button class="overflow-item" onclick="openStats();closeHeaderMenu()"><i class="fas fa-chart-bar"></i> Location Stats</button>
         <button class="overflow-item" onclick="openAddModal();closeHeaderMenu()"><i class="fas fa-user-plus"></i> Add Member</button>
         {% if group.creator == username %}
@@ -1525,6 +1529,27 @@
       <div id="stats-content"><div style="color:var(--whatsapp-gray);font-size:0.82rem">Loading...</div></div>
     </div>
   </div>
+
+  <!-- EXPENSES MODAL -->
+  <div id="expenses-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:300;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(4px);">
+    <div style="background:var(--whatsapp-header);border-radius:12px;padding:1.2rem;width:100%;max-width:600px;max-height:88vh;display:flex;flex-direction:column;gap:0.75rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:0.5rem;border-bottom:1px solid var(--whatsapp-border);">
+        <h3 style="font-size:0.95rem;font-weight:600;color:#fff;display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-wallet" style="color:var(--whatsapp-green)"></i> Group Expenses</h3>
+        <div style="display:flex;gap:0.3rem;">
+          <button onclick="showExpenseTab('summary')" id="tab-summary" class="expense-tab active" style="background:rgba(0,168,132,0.2);border:none;color:var(--whatsapp-green);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Summary</button>
+          <button onclick="showExpenseTab('list')" id="tab-list" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Expenses</button>
+          <button onclick="showExpenseTab('graphs')" id="tab-graphs" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Charts</button>
+          <button onclick="showExpenseTab('history')" id="tab-history" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Payments</button>
+          <button onclick="closeExpenses()" style="background:none;border:none;color:var(--whatsapp-gray);font-size:1.1rem;cursor:pointer;padding:4px;border-radius:50%;transition:all 0.2s;width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin-left:0.3rem;"><i class="fas fa-times"></i></button>
+        </div>
+      </div>
+      <div id="expenses-content" style="overflow-y:auto;flex:1;"></div>
+    </div>
+  </div>
+  <style>
+    .expense-tab.active { background:rgba(0,168,132,0.2)!important; color:var(--whatsapp-green)!important; }
+    .expense-tab:hover { background:rgba(255,255,255,0.1)!important; }
+  </style>
 
   <!-- ADD MEMBER MODAL -->
   <div class="modal-overlay" id="add-modal">
@@ -2238,6 +2263,498 @@
         .catch(() => {});
     }
     setInterval(pollMessages, 3000);
+
+    // ── Expenses Integration ──
+    let expenseData = null;
+    let currentExpenseTab = 'summary';
+
+    function openExpenses() {
+      document.getElementById('expenses-modal').style.display = 'flex';
+      loadExpenses();
+    }
+
+    function closeExpenses() {
+      document.getElementById('expenses-modal').style.display = 'none';
+    }
+
+    function showExpenseTab(tab) {
+      currentExpenseTab = tab;
+      document.querySelectorAll('.expense-tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      renderExpenseTab();
+    }
+
+    function loadExpenses() {
+      const content = document.getElementById('expenses-content');
+      content.innerHTML = '<div style="text-align:center;color:var(--whatsapp-gray);padding:2rem;"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
+      
+      fetch(`/api/sw/chat_group/${GROUP_ID}/expenses`)
+        .then(r => r.json())
+        .then(data => {
+          if (!data.has_group) {
+            content.innerHTML = `
+              <div style="text-align:center;color:var(--whatsapp-gray);padding:1.5rem;">
+                <i class="fas fa-wallet" style="font-size:3rem;opacity:0.3;margin-bottom:1rem;display:block;"></i>
+                <p style="margin-bottom:1rem;">No expense tracking for this group yet</p>
+                <button onclick="createExpenseGroup()" style="background:var(--whatsapp-green);border:none;color:#fff;border-radius:8px;padding:0.5rem 1rem;cursor:pointer;font-family:inherit;transition:background 0.2s;">Create Expense Group</button>
+              </div>`;
+            return;
+          }
+          expenseData = data;
+          renderExpenseTab();
+        })
+        .catch(err => {
+          content.innerHTML = '<div style="text-align:center;color:#ff4757;padding:1rem;">Failed to load expenses</div>';
+        });
+    }
+
+    function renderExpenseTab() {
+      if (!expenseData) return;
+      const content = document.getElementById('expenses-content');
+      
+      if (currentExpenseTab === 'summary') {
+        renderSummaryTab(content);
+      } else if (currentExpenseTab === 'list') {
+        renderListTab(content);
+      } else if (currentExpenseTab === 'graphs') {
+        renderGraphsTab(content);
+      } else if (currentExpenseTab === 'history') {
+        renderHistoryTab(content);
+      }
+    }
+
+    function renderSummaryTab(content) {
+      const stats = expenseData.stats;
+      const balances = expenseData.balances;
+      const expenses = expenseData.expenses;
+      
+      let html = `
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem;margin-bottom:1rem;">
+          <div style="background:linear-gradient(135deg,rgba(0,168,132,0.15),rgba(0,168,132,0.05));padding:0.85rem;border-radius:10px;text-align:center;border:1px solid rgba(0,168,132,0.2);">
+            <div style="font-size:1.3rem;font-weight:800;color:var(--whatsapp-green);">₹${stats.total}</div>
+            <div style="font-size:0.68rem;color:var(--whatsapp-gray);text-transform:uppercase;letter-spacing:0.5px;">Total Spent</div>
+          </div>
+          <div style="background:linear-gradient(135deg,${stats.my_balance >= 0 ? 'rgba(0,168,132,0.15),rgba(0,168,132,0.05)' : 'rgba(255,71,87,0.15),rgba(255,71,87,0.05)'});padding:0.85rem;border-radius:10px;text-align:center;border:1px solid ${stats.my_balance >= 0 ? 'rgba(0,168,132,0.2)' : 'rgba(255,71,87,0.2)'};">
+            <div style="font-size:1.3rem;font-weight:800;color:${stats.my_balance >= 0 ? 'var(--whatsapp-green)' : '#ff4757'};">₹${Math.abs(stats.my_balance)}</div>
+            <div style="font-size:0.68rem;color:var(--whatsapp-gray);text-transform:uppercase;letter-spacing:0.5px;">${stats.my_balance >= 0 ? 'You are owed' : 'You owe'}</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.5rem;margin-bottom:1.2rem;">
+          <div style="background:rgba(255,255,255,0.03);padding:0.65rem;border-radius:8px;text-align:center;">
+            <div style="font-size:1.05rem;font-weight:700;color:#ddd;">₹${stats.my_paid}</div>
+            <div style="font-size:0.65rem;color:var(--whatsapp-gray);">You Paid</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.03);padding:0.65rem;border-radius:8px;text-align:center;">
+            <div style="font-size:1.05rem;font-weight:700;color:#ddd;">₹${stats.my_share}</div>
+            <div style="font-size:0.65rem;color:var(--whatsapp-gray);">Your Share</div>
+          </div>
+        </div>
+        
+        <div style="margin-bottom:0.6rem;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:0.72rem;font-weight:700;color:var(--whatsapp-green);text-transform:uppercase;letter-spacing:0.5px;">💸 Who Owes What</span>
+        </div>`;
+
+      if (!balances.transactions.length) {
+        html += '<div style="text-align:center;background:rgba(0,168,132,0.1);border:1px solid rgba(0,168,132,0.2);color:var(--whatsapp-green);padding:1rem;border-radius:8px;font-size:0.85rem;margin-bottom:1rem;">🎉 All settled up!</div>';
+      } else {
+        balances.transactions.forEach(txn => {
+          const isMyDebt = txn.from === ME;
+          const isOwedToMe = txn.to === ME;
+          html += `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0.75rem;background:${isMyDebt ? 'rgba(255,71,87,0.08)' : isOwedToMe ? 'rgba(0,168,132,0.08)' : 'rgba(255,255,255,0.03)'};border-radius:8px;margin-bottom:0.35rem;border:1px solid ${isMyDebt ? 'rgba(255,71,87,0.2)' : isOwedToMe ? 'rgba(0,168,132,0.2)' : 'rgba(255,255,255,0.08)'};font-size:0.82rem;">
+              <div style="flex:1;">
+                <div style="color:#fff;font-weight:600;">${txn.from} <i class="fas fa-arrow-right" style="color:var(--whatsapp-gray);font-size:0.7rem;margin:0 4px;"></i> ${txn.to}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.5rem;">
+                <span style="font-weight:800;color:#ff4757;font-size:0.95rem;">₹${txn.amount}</span>
+                ${isMyDebt ? `<button onclick="settleDebt('${txn.to}', ${txn.amount})" style="background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.25rem 0.65rem;font-size:0.7rem;cursor:pointer;white-space:nowrap;transition:background 0.2s;">Pay</button>` : ''}
+              </div>
+            </div>`;
+        });
+      }
+
+      html += `
+        <div style="margin:1.2rem 0 0.6rem;display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:0.72rem;font-weight:700;color:var(--whatsapp-green);text-transform:uppercase;letter-spacing:0.5px;">📋 Recent Expenses</span>
+          <button onclick="addExpenseAdvanced()" style="background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.3rem 0.75rem;font-size:0.72rem;cursor:pointer;display:flex;align-items:center;gap:4px;transition:background 0.2s;"><i class="fas fa-plus"></i> Add</button>
+        </div>`;
+
+      if (!expenses.length) {
+        html += '<div style="text-align:center;color:var(--whatsapp-gray);padding:1.2rem;font-size:0.85rem;background:rgba(255,255,255,0.03);border-radius:8px;">No expenses yet</div>';
+      } else {
+        expenses.slice(0, 8).forEach(exp => {
+          const isMine = exp.paid_by === ME;
+          const myShare = exp.member_shares?.[ME] || 0;
+          html += `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6rem 0.75rem;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:0.35rem;font-size:0.82rem;border:1px solid rgba(255,255,255,0.05);">
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:2px;">
+                  <span style="font-size:0.95rem;">${getCategoryEmoji(exp.category)}</span>
+                  <span style="font-weight:600;color:#fff;">${escHtml(exp.description)}</span>
+                </div>
+                <div style="font-size:0.68rem;color:var(--whatsapp-gray);">${exp.paid_by} paid · ${exp.date}${myShare ? ` · Your share: ₹${myShare}` : ''}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.4rem;">
+                <div style="font-weight:800;color:var(--whatsapp-green);font-size:0.95rem;">₹${exp.amount}</div>
+                ${isMine ? `
+                  <button onclick="editExpense('${exp.expense_id}')" style="background:none;border:none;color:var(--whatsapp-gray);cursor:pointer;padding:4px;font-size:0.75rem;transition:color 0.2s;" title="Edit"><i class="fas fa-edit"></i></button>
+                  <button onclick="deleteExpense('${exp.expense_id}')" style="background:none;border:none;color:var(--whatsapp-gray);cursor:pointer;padding:4px;font-size:0.75rem;transition:color 0.2s;" title="Delete"><i class="fas fa-trash"></i></button>
+                ` : ''}
+              </div>
+            </div>`;
+        });
+        if (expenses.length > 8) {
+          html += `<div style="text-align:center;margin-top:0.5rem;"><button onclick="showExpenseTab('list')" style="background:none;border:none;color:var(--whatsapp-green);font-size:0.75rem;cursor:pointer;text-decoration:underline;">View all ${expenses.length} expenses</button></div>`;
+        }
+      }
+
+      html += `<div style="margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--whatsapp-border);text-align:center;"><a href="/splitwise" target="_blank" style="color:var(--whatsapp-green);font-size:0.8rem;text-decoration:none;display:inline-flex;align-items:center;gap:5px;"><i class="fas fa-external-link-alt"></i> Open Full Splitwise</a></div>`;
+
+      content.innerHTML = html;
+    }
+
+    function renderHistoryTab(content) {
+      content.innerHTML = '<div style="text-align:center;color:var(--whatsapp-gray);padding:2rem;"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
+      
+      fetch(`/api/sw/chat_group/${GROUP_ID}/settlements`)
+        .then(r => r.json())
+        .then(data => {
+          const settlements = data.settlements;
+          
+          let html = `<div style="margin-bottom:0.75rem;font-size:0.72rem;font-weight:700;color:var(--whatsapp-green);text-transform:uppercase;letter-spacing:0.5px;">💳 Payment History</div>`;
+          
+          if (!settlements.length) {
+            html += '<div style="text-align:center;color:var(--whatsapp-gray);padding:2rem;font-size:0.85rem;">No payments recorded yet</div>';
+          } else {
+            settlements.forEach(s => {
+              const isMine = s.from_user === ME;
+              const date = new Date(s.settled_at).toLocaleDateString('en-IN', {month:'short', day:'numeric'});
+              html += `
+                <div style="padding:0.7rem 0.8rem;background:rgba(0,168,132,0.08);border-radius:8px;margin-bottom:0.4rem;border:1px solid rgba(0,168,132,0.15);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;">
+                    <div style="flex:1;">
+                      <div style="font-size:0.85rem;font-weight:600;color:#fff;margin-bottom:2px;">
+                        ${s.from_user} <i class="fas fa-arrow-right" style="color:var(--whatsapp-gray);font-size:0.7rem;margin:0 5px;"></i> ${s.to_user}
+                      </div>
+                      ${s.note ? `<div style="font-size:0.7rem;color:var(--whatsapp-gray);">${escHtml(s.note)}</div>` : ''}
+                    </div>
+                    <div style="text-align:right;">
+                      <div style="font-size:1rem;font-weight:800;color:var(--whatsapp-green);">₹${s.amount}</div>
+                      <div style="font-size:0.68rem;color:var(--whatsapp-gray);">${date}</div>
+                    </div>
+                  </div>
+                </div>`;
+            });
+          }
+          
+          content.innerHTML = html;
+        })
+        .catch(() => {
+          content.innerHTML = '<div style="text-align:center;color:#ff4757;padding:1rem;">Failed to load history</div>';
+        });
+    }
+
+    function editExpense(expenseId) {
+      const exp = expenseData.expenses.find(e => e.expense_id === expenseId);
+      if (!exp) return;
+      
+      const desc = prompt('Description:', exp.description);
+      if (desc === null) return;
+      
+      const amount = prompt('Amount (₹):', exp.amount);
+      if (amount === null) return;
+      if (isNaN(amount)) { alert('Invalid amount'); return; }
+      
+      const category = prompt('Category (food/travel/rent/utilities/entertainment/shopping/health/education/other):', exp.category);
+      
+      fetch(`/api/sw/chat_group/${GROUP_ID}/expense/${expenseId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description: desc,
+          amount: parseFloat(amount),
+          category: category || exp.category,
+          paid_by: exp.paid_by,
+          split_type: exp.split_type,
+          split_among: exp.split_among
+        })
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { alert(data.error); return; }
+          alert('✅ Expense updated!');
+          loadExpenses();
+        })
+        .catch(() => alert('Failed to update'));
+    }
+
+    function renderListTab(content) {
+      const expenses = expenseData.expenses;
+      
+      let html = `
+        <div style="margin-bottom:0.75rem;display:flex;gap:0.4rem;flex-wrap:wrap;">
+          <select id="filter-member" onchange="applyExpenseFilters()" style="flex:1;min-width:120px;background:rgba(255,255,255,0.05);border:1px solid var(--whatsapp-border);border-radius:6px;color:#fff;font-size:0.75rem;padding:0.35rem 0.5rem;font-family:inherit;">
+            <option value="">All Members</option>
+            ${expenseData.sw_group.members.map(m => `<option value="${escAttr(m)}">${escHtml(m)}</option>`).join('')}
+          </select>
+          <select id="filter-category" onchange="applyExpenseFilters()" style="flex:1;min-width:120px;background:rgba(255,255,255,0.05);border:1px solid var(--whatsapp-border);border-radius:6px;color:#fff;font-size:0.75rem;padding:0.35rem 0.5rem;font-family:inherit;">
+            <option value="">All Categories</option>
+            <option value="food">🍽 Food</option>
+            <option value="travel">✈️ Travel</option>
+            <option value="rent">🏠 Rent</option>
+            <option value="utilities">💡 Utilities</option>
+            <option value="entertainment">🎭 Entertainment</option>
+            <option value="shopping">🛍 Shopping</option>
+            <option value="other">📌 Other</option>
+          </select>
+          <button onclick="addExpenseAdvanced()" style="background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.35rem 0.75rem;font-size:0.75rem;cursor:pointer;white-space:nowrap;"><i class="fas fa-plus"></i> Add</button>
+        </div>
+        <div id="filtered-expenses"></div>`;
+      
+      content.innerHTML = html;
+      renderFilteredExpenses();
+    }
+
+    function applyExpenseFilters() {
+      renderFilteredExpenses();
+    }
+
+    function renderFilteredExpenses() {
+      const member = document.getElementById('filter-member')?.value || '';
+      const category = document.getElementById('filter-category')?.value || '';
+      
+      let filtered = expenseData.expenses.filter(exp => {
+        if (member && exp.paid_by !== member) return false;
+        if (category && exp.category !== category) return false;
+        return true;
+      });
+
+      const container = document.getElementById('filtered-expenses');
+      if (!filtered.length) {
+        container.innerHTML = '<div style="text-align:center;color:var(--whatsapp-gray);padding:2rem;font-size:0.85rem;">No expenses match the filters</div>';
+        return;
+      }
+
+      let html = '';
+      filtered.forEach(exp => {
+        const isMine = exp.paid_by === ME;
+        const myShare = exp.member_shares?.[ME] || 0;
+        html += `
+          <div style="padding:0.7rem 0.8rem;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:0.4rem;border:1px solid rgba(255,255,255,0.05);">
+            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:0.4rem;">
+              <div style="flex:1;">
+                <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:3px;">
+                  <span style="font-size:1.1rem;">${getCategoryEmoji(exp.category)}</span>
+                  <span style="font-weight:700;color:#fff;font-size:0.9rem;">${escHtml(exp.description)}</span>
+                </div>
+                <div style="font-size:0.7rem;color:var(--whatsapp-gray);">${exp.paid_by} · ${exp.date} · ${exp.split_type}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-weight:800;color:var(--whatsapp-green);font-size:1.05rem;">₹${exp.amount}</div>
+                ${myShare ? `<div style="font-size:0.68rem;color:var(--whatsapp-gray);">Your: ₹${myShare}</div>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">
+              ${exp.split_among.map(m => `<span style="font-size:0.68rem;padding:2px 8px;background:rgba(255,255,255,0.08);border-radius:12px;color:var(--whatsapp-gray);">${m}</span>`).join('')}
+              ${isMine ? `
+                <button onclick="editExpense('${exp.expense_id}')" style="margin-left:auto;background:rgba(87,153,239,0.15);border:none;color:#5799ef;border-radius:6px;padding:3px 10px;font-size:0.68rem;cursor:pointer;margin-right:4px;">Edit</button>
+                <button onclick="deleteExpense('${exp.expense_id}')" style="background:rgba(255,71,87,0.15);border:none;color:#ff4757;border-radius:6px;padding:3px 10px;font-size:0.68rem;cursor:pointer;">Delete</button>
+              ` : ''}
+            </div>
+          </div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderGraphsTab(content) {
+      const memberColors = ['#00a884', '#5799ef', '#f5a623', '#e91e8c', '#9c27b0', '#ff5722'];
+      
+      content.innerHTML = '<div style="text-align:center;color:var(--whatsapp-gray);padding:2rem;"><i class="fas fa-spinner fa-spin"></i> Loading charts...</div>';
+      
+      fetch(`/api/sw/chat_group/${GROUP_ID}/stats`)
+        .then(r => r.json())
+        .then(stats => {
+          let html = `
+            <div style="margin-bottom:1.5rem;">
+              <h4 style="font-size:0.8rem;font-weight:700;color:var(--whatsapp-green);margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">📊 Spending by Member</h4>
+              <div style="background:rgba(255,255,255,0.02);border-radius:8px;padding:0.75rem;border:1px solid rgba(255,255,255,0.05);">`;
+          
+          const memberSpending = Object.entries(stats.member_spending).sort((a,b) => b[1] - a[1]);
+          const maxSpending = Math.max(...memberSpending.map(m => m[1]));
+          
+          memberSpending.forEach(([member, amount], i) => {
+            const pct = (amount / maxSpending * 100);
+            html += `
+              <div style="margin-bottom:0.75rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;font-size:0.78rem;">
+                  <span style="font-weight:600;color:#fff;">${member}</span>
+                  <span style="font-weight:800;color:${memberColors[i % memberColors.length]};">₹${amount}</span>
+                </div>
+                <div style="background:rgba(255,255,255,0.08);height:8px;border-radius:4px;overflow:hidden;">
+                  <div style="background:${memberColors[i % memberColors.length]};height:100%;width:${pct}%;transition:width 0.6s ease;border-radius:4px;"></div>
+                </div>
+              </div>`;
+          });
+          
+          html += `</div></div>`;
+
+          // Category breakdown
+          html += `
+            <div style="margin-bottom:1.5rem;">
+              <h4 style="font-size:0.8rem;font-weight:700;color:var(--whatsapp-green);margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">🏷️ Spending by Category</h4>
+              <div style="background:rgba(255,255,255,0.02);border-radius:8px;padding:0.75rem;border:1px solid rgba(255,255,255,0.05);">`;
+          
+          const categories = Object.entries(stats.categories).sort((a,b) => b[1] - a[1]);
+          const maxCat = Math.max(...categories.map(c => c[1]));
+          
+          categories.forEach(([cat, amount]) => {
+            const pct = (amount / maxCat * 100);
+            html += `
+              <div style="margin-bottom:0.75rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;font-size:0.78rem;">
+                  <span style="font-weight:600;color:#fff;">${getCategoryEmoji(cat)} ${cat}</span>
+                  <span style="font-weight:800;color:var(--whatsapp-green);">₹${amount}</span>
+                </div>
+                <div style="background:rgba(255,255,255,0.08);height:8px;border-radius:4px;overflow:hidden;">
+                  <div style="background:var(--whatsapp-green);height:100%;width:${pct}%;transition:width 0.6s ease;border-radius:4px;"></div>
+                </div>
+              </div>`;
+          });
+          
+          html += `</div></div>`;
+
+          // Monthly trend
+          if (Object.keys(stats.monthly).length > 1) {
+            html += `
+              <div>
+                <h4 style="font-size:0.8rem;font-weight:700;color:var(--whatsapp-green);margin-bottom:0.75rem;text-transform:uppercase;letter-spacing:0.5px;">📈 Monthly Trend</h4>
+                <div style="background:rgba(255,255,255,0.02);border-radius:8px;padding:0.75rem;border:1px solid rgba(255,255,255,0.05);">`;
+            
+            const monthly = Object.entries(stats.monthly);
+            const maxMonthly = Math.max(...monthly.map(m => m[1]));
+            
+            monthly.forEach(([month, amount]) => {
+              const pct = (amount / maxMonthly * 100);
+              html += `
+                <div style="margin-bottom:0.75rem;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;font-size:0.78rem;">
+                    <span style="font-weight:600;color:#fff;">${month}</span>
+                    <span style="font-weight:800;color:#5799ef;">₹${amount}</span>
+                  </div>
+                  <div style="background:rgba(255,255,255,0.08);height:8px;border-radius:4px;overflow:hidden;">
+                    <div style="background:#5799ef;height:100%;width:${pct}%;transition:width 0.6s ease;border-radius:4px;"></div>
+                  </div>
+                </div>`;
+            });
+            
+            html += `</div></div>`;
+          }
+
+          content.innerHTML = html;
+        })
+        .catch(() => {
+          content.innerHTML = '<div style="text-align:center;color:#ff4757;padding:1rem;">Failed to load stats</div>';
+        });
+    }
+
+    function getCategoryEmoji(cat) {
+      const emojis = {
+        food: '🍽️', groceries: '🛒', restaurant: '🍴', cafe: '☕', fast_food: '🍔',
+        travel: '✈️', flight: '🛫', train: '🚂', taxi: '🚕', fuel: '⛽',
+        rent: '🏠', utilities: '💡', electricity: '⚡', water: '💧', gas: '🔥',
+        entertainment: '🎭', movies: '🎬', concerts: '🎵', sports: '⚽', games: '🎮',
+        shopping: '🛍️', clothing: '👕', electronics: '💻', gifts: '🎁',
+        health: '🏥', medical: '💊', gym: '🏋️', education: '📚', other: '📌'
+      };
+      return emojis[cat] || '📌';
+    }
+
+    function settleDebt(toUser, amount) {
+      if (!confirm(`Mark ₹${amount} as paid to ${toUser}?`)) return;
+      
+      fetch(`/api/sw/chat_group/${GROUP_ID}/settle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to_user: toUser, amount: amount })
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { alert(data.error); return; }
+          alert('✅ Payment recorded!');
+          loadExpenses();
+          sendMessage(`✅ Paid ₹${amount} to ${toUser}`);
+        })
+        .catch(() => alert('Failed to record payment'));
+    }
+
+    function deleteExpense(expenseId) {
+      if (!confirm('Delete this expense?')) return;
+      
+      fetch(`/api/sw/chat_group/${GROUP_ID}/expense/${expenseId}`, { method: 'DELETE' })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { alert(data.error); return; }
+          alert('Expense deleted');
+          loadExpenses();
+        })
+        .catch(() => alert('Failed to delete'));
+    }
+
+    function createExpenseGroup() {
+      if (!confirm('Create an expense tracking group for this chat?')) return;
+      
+      fetch('/api/sw/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.querySelector('.group-name').textContent + ' - Expenses',
+          members: {{ group.members | tojson }},
+          chat_group_id: GROUP_ID
+        })
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { alert(data.error); return; }
+          alert('✅ Expense group created!');
+          loadExpenses();
+        })
+        .catch(() => alert('Failed to create expense group'));
+    }
+
+    function addExpenseAdvanced() {
+      const desc = prompt('Expense description:');
+      if (!desc) return;
+      const amount = prompt('Amount (₹):');
+      if (!amount || isNaN(amount)) { alert('Invalid amount'); return; }
+      
+      const category = prompt('Category (food/travel/rent/utilities/entertainment/shopping/health/education/other):', 'other');
+
+      fetch(`/api/sw/chat_group/${GROUP_ID}/add_expense`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description: desc,
+          amount: parseFloat(amount),
+          paid_by: ME,
+          category: category || 'other',
+          split_type: 'equal',
+          split_among: {{ group.members | tojson }}
+        })
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) { alert(data.error); return; }
+          alert('✅ Expense added!');
+          loadExpenses();
+          sendMessage(`💸 ${ME} added expense: ${desc} - ₹${amount}`);
+        })
+        .catch(() => alert('Failed to add expense'));
+    }
+
+    document.getElementById('expenses-modal').addEventListener('click', e => {
+      if (e.target === document.getElementById('expenses-modal')) closeExpenses();
+    });
 
     // ── Lightbox ──
     function openLightbox(src) {
