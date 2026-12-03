@@ -7,7 +7,7 @@
   <title>Author's Music Collection</title>
   <style>
     :root {
-      --primary: #e50914;
+      --primary: #ffffff;
       --bg: #000000;
       --text: #ffffff;
       --muted: #b3b3b3;
@@ -37,24 +37,49 @@
       background: #000;
     }
     
-    /* Enhanced blur background with gradient overlay */
+    /* Enhanced blur background matching immersive theater settings */
     .player-blur-bg {
       position: absolute;
-      inset: -20%;
+      inset: -130px; /* Increased spread */
       background-size: cover;
       background-position: center;
-      filter: blur(130px) brightness(0.4);
-      transform: scale(1.2);
-      opacity: 0.6;
+      filter: blur(130px) brightness(0.7) saturate(1.2);
+      transform: scale(1.4);
+      opacity: 0.85;
       z-index: 0;
-      transition: background-image 0.8s ease-in-out;
+      transition: all 1s cubic-bezier(0.4, 0, 0.2, 1);
     }
     
-    .player-blur-bg::after {
+    /* Gradient overlay with spread fade */
+    .player-blur-bg::before {
       content: '';
       position: absolute;
       inset: 0;
-      background: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.7) 70%, rgba(0,0,0,0.9) 100%);
+      background: radial-gradient(
+        ellipse at center,
+        transparent 0%,
+        transparent 20%, /* spreadFadeStart: 20 */
+        rgba(0,0,0,0.3) 40%, /* spreadFadeCurve effect */
+        rgba(0,0,0,0.6) 70%,
+        rgba(0,0,0,0.85) 100%
+      );
+      z-index: 1;
+    }
+    
+    /* Header shadow effect */
+    .player-blur-bg::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 25%; /* headerShadowSize: 25 */
+      background: linear-gradient(
+        180deg,
+        rgba(0,0,0,0.3) 0%, /* headerShadowOpacity: 30% */
+        transparent 100%
+      );
+      z-index: 2;
     }
     
     .player-content {
@@ -92,9 +117,9 @@
     }
     
     .back-btn {
-      background: rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.12);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
       color: #fff;
       padding: 0.7rem 1.5rem;
       border-radius: 50px;
@@ -106,8 +131,8 @@
     }
     
     .back-btn:hover {
-      background: rgba(255,255,255,0.15);
-      border-color: rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.3);
       transform: translateY(-1px);
     }
     
@@ -139,9 +164,9 @@
     }
     
     .control-btn {
-      background: rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.12);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
       color: #fff;
       width: 52px;
       height: 52px;
@@ -156,8 +181,8 @@
     }
     
     .control-btn:hover {
-      background: rgba(255,255,255,0.15);
-      border-color: rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.25);
+      border-color: rgba(255,255,255,0.4);
       transform: scale(1.1);
     }
     
@@ -165,13 +190,13 @@
       width: 68px;
       height: 68px;
       font-size: 1.6rem;
-      background: rgba(229,9,20,0.9);
-      border-color: var(--primary);
+      background: rgba(255,255,255,0.15);
+      border-color: rgba(255,255,255,0.3);
       backdrop-filter: blur(10px);
     }
     
     .control-btn.play:hover {
-      background: var(--primary);
+      background: rgba(255,255,255,0.3);
       transform: scale(1.15);
     }
     
@@ -179,16 +204,16 @@
       position: fixed;
       bottom: 2.5rem;
       right: 2.5rem;
-      background: rgba(229,9,20,0.95);
+      background: rgba(255,255,255,0.15);
       backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
       color: #fff;
       width: 60px;
       height: 60px;
       border-radius: 50%;
       cursor: pointer;
       font-size: 1.1rem;
-      box-shadow: 0 8px 32px rgba(229,9,20,0.4);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
       transition: all 0.3s ease;
       z-index: 100;
       font-weight: 300;
@@ -196,7 +221,8 @@
     
     .playlist-toggle:hover {
       transform: scale(1.1);
-      box-shadow: 0 12px 48px rgba(229,9,20,0.6);
+      background: rgba(255,255,255,0.25);
+      box-shadow: 0 12px 48px rgba(0,0,0,0.8);
     }
     
     .playlist-panel {
@@ -291,13 +317,13 @@
     
     .song-item:hover {
       background: rgba(255,255,255,0.08);
-      border-color: rgba(229,9,20,0.3);
+      border-color: rgba(255,255,255,0.3);
       transform: translateX(4px);
     }
     
     .song-item.active {
-      background: rgba(229,9,20,0.15);
-      border-color: rgba(229,9,20,0.6);
+      background: rgba(255,255,255,0.12);
+      border-color: rgba(255,255,255,0.5);
     }
     
     .drag-handle {
@@ -346,7 +372,7 @@
     
     .song-name-input:focus {
       outline: none;
-      border-color: var(--primary);
+      border-color: rgba(255,255,255,0.4);
       background: rgba(255,255,255,0.1);
     }
     
@@ -390,14 +416,13 @@
     }
     
     .icon-btn:hover {
-      background: rgba(255,255,255,0.1);
-      border-color: rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.15);
+      border-color: rgba(255,255,255,0.3);
     }
     
     .icon-btn.delete:hover {
-      background: rgba(229,9,20,0.2);
-      border-color: var(--primary);
-      color: var(--primary);
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.4);
     }
     
     {% if username == 'abhinav' %}
@@ -437,7 +462,8 @@
       color: var(--muted);
       text-align: center;
       padding: 0.8rem;
-      background: rgba(229,9,20,0.1);
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
       border-radius: 8px;
       display: none;
       font-weight: 400;
@@ -460,9 +486,73 @@
       opacity: 0.3;
     }
     
+    /* Responsive Design */
+    @media (max-width: 1024px) {
+      .player-content {
+        padding: 1.5rem;
+      }
+      
+      #player {
+        max-width: 100%;
+        border-radius: 10px;
+      }
+      
+      .playlist-panel {
+        width: 400px;
+      }
+    }
+    
     @media (max-width: 768px) {
       .player-content {
         padding: 1rem;
+      }
+      
+      .player-header {
+        margin-bottom: 1rem;
+        padding: 0.5rem 0;
+      }
+      
+      .player-title {
+        font-size: 1.1rem;
+      }
+      
+      .player-subtitle {
+        font-size: 0.8rem;
+      }
+      
+      .back-btn {
+        padding: 0.6rem 1.2rem;
+        font-size: 0.85rem;
+      }
+      
+      #player {
+        border-radius: 8px;
+        max-height: 50vh;
+      }
+      
+      .controls {
+        gap: 1rem;
+        padding: 1rem 0;
+      }
+      
+      .control-btn {
+        width: 48px;
+        height: 48px;
+        font-size: 1.1rem;
+      }
+      
+      .control-btn.play {
+        width: 60px;
+        height: 60px;
+        font-size: 1.4rem;
+      }
+      
+      .playlist-toggle {
+        bottom: 1.5rem;
+        right: 1.5rem;
+        width: 56px;
+        height: 56px;
+        font-size: 1rem;
       }
       
       .playlist-panel {
@@ -470,16 +560,236 @@
         right: -100%;
       }
       
-      #player {
-        border-radius: 8px;
+      .playlist-header {
+        padding: 1.5rem;
+      }
+      
+      .playlist-header h3 {
+        font-size: 1.1rem;
+      }
+      
+      .song-item {
+        padding: 1rem;
+      }
+      
+      .song-name {
+        font-size: 0.9rem;
+      }
+      
+      {% if username == 'abhinav' %}
+      .admin-controls {
+        padding: 1.2rem 1.5rem;
+      }
+      
+      .admin-btn {
+        padding: 0.7rem 1rem;
+        font-size: 0.85rem;
+      }
+      {% endif %}
+    }
+    
+    @media (max-width: 480px) {
+      .player-content {
+        padding: 0.75rem;
       }
       
       .player-header {
-        margin-bottom: 1rem;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
       }
       
       .player-title {
+        font-size: 1rem;
+        line-height: 1.3;
+      }
+      
+      .player-subtitle {
+        font-size: 0.75rem;
+      }
+      
+      .back-btn {
+        width: 100%;
+        text-align: center;
+        padding: 0.6rem;
+      }
+      
+      .video-wrapper {
+        margin-bottom: 1rem;
+      }
+      
+      #player {
+        border-radius: 6px;
+        max-height: 45vh;
+      }
+      
+      .controls {
+        gap: 0.75rem;
+        padding: 0.75rem 0;
+      }
+      
+      .control-btn {
+        width: 44px;
+        height: 44px;
+        font-size: 1rem;
+      }
+      
+      .control-btn.play {
+        width: 56px;
+        height: 56px;
+        font-size: 1.3rem;
+      }
+      
+      .playlist-toggle {
+        bottom: 1rem;
+        right: 1rem;
+        width: 52px;
+        height: 52px;
+        font-size: 0.95rem;
+      }
+      
+      .playlist-panel {
+        width: 100%;
+      }
+      
+      .playlist-header {
+        padding: 1.2rem;
+      }
+      
+      .playlist-header h3 {
+        font-size: 1rem;
+      }
+      
+      .close-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 1.1rem;
+      }
+      
+      .playlist-songs {
+        padding: 0.75rem;
+      }
+      
+      .song-item {
+        padding: 0.9rem;
+        margin-bottom: 0.5rem;
+        gap: 0.75rem;
+      }
+      
+      .song-name {
+        font-size: 0.85rem;
+        margin-bottom: 0.25rem;
+      }
+      
+      .song-index {
+        font-size: 0.7rem;
+      }
+      
+      .icon-btn {
+        width: 30px;
+        height: 30px;
+        font-size: 0.8rem;
+      }
+      
+      {% if username == 'abhinav' %}
+      .admin-controls {
+        padding: 1rem;
+      }
+      
+      .admin-btn-row {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      
+      .admin-btn {
+        padding: 0.7rem;
+        font-size: 0.85rem;
+      }
+      
+      .edit-mode-label {
+        font-size: 0.8rem;
+        padding: 0.7rem;
+      }
+      {% endif %}
+    }
+    
+    @media (max-width: 360px) {
+      .player-title {
+        font-size: 0.95rem;
+      }
+      
+      .control-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 0.95rem;
+      }
+      
+      .control-btn.play {
+        width: 52px;
+        height: 52px;
         font-size: 1.2rem;
+      }
+      
+      .song-item {
+        padding: 0.8rem;
+      }
+      
+      .song-name {
+        font-size: 0.8rem;
+      }
+    }
+    
+    /* Landscape orientation on mobile */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .player-header {
+        margin-bottom: 0.5rem;
+      }
+      
+      .player-title {
+        font-size: 0.95rem;
+      }
+      
+      .player-subtitle {
+        display: none;
+      }
+      
+      .video-wrapper {
+        margin-bottom: 0.5rem;
+      }
+      
+      #player {
+        max-height: 60vh;
+      }
+      
+      .controls {
+        padding: 0.5rem 0;
+        gap: 0.75rem;
+      }
+      
+      .control-btn {
+        width: 40px;
+        height: 40px;
+      }
+      
+      .control-btn.play {
+        width: 50px;
+        height: 50px;
+      }
+    }
+    
+    /* Touch device optimizations */
+    @media (hover: none) and (pointer: coarse) {
+      .control-btn,
+      .back-btn,
+      .playlist-toggle,
+      .close-btn,
+      .admin-btn,
+      .icon-btn {
+        min-height: 44px; /* iOS recommended touch target */
+      }
+      
+      .song-item {
+        min-height: 44px;
       }
     }
   </style>
@@ -594,28 +904,53 @@
     }
     
     function searchAndPlay(query) {
-      // Use our backend API to search YouTube
-      fetch(`/api/youtube_search?q=${encodeURIComponent(query)}`)
-        .then(r => r.json())
-        .then(data => {
-          if (data.video_id) {
-            playVideo(data.video_id);
-          } else {
-            // Fallback: auto-skip to next song after 3 seconds
-            document.getElementById('current-title').textContent = query + ' (Not found, skipping...)';
-            console.error('Could not find video for:', query);
-            setTimeout(() => {
-              nextSong();
-            }, 3000);
-          }
-        })
-        .catch(err => {
-          console.error('Search failed:', err);
-          document.getElementById('current-title').textContent = query + ' (Error, skipping...)';
-          setTimeout(() => {
-            nextSong();
-          }, 3000);
+      // First, try using YouTube IFrame API with a direct search
+      // This bypasses our backend API and works without API keys
+      const searchQuery = encodeURIComponent(query + ' official audio');
+      
+      // Create or update player with search
+      if (player && player.cuePlaylist) {
+        // Use YouTube's search playlist feature
+        player.cuePlaylist({
+          listType: 'search',
+          list: query
         });
+        player.playVideo();
+        isPlaying = true;
+        document.getElementById('play-btn').textContent = '⏸';
+      } else {
+        // Create new player with search
+        player = new YT.Player('player', {
+          height: '100%',
+          width: '100%',
+          playerVars: {
+            listType: 'search',
+            list: query,
+            autoplay: 1,
+            controls: 1,
+            modestbranding: 1,
+            rel: 0,
+            fs: 1
+          },
+          events: {
+            onReady: (e) => {
+              e.target.playVideo();
+            },
+            onStateChange: onPlayerStateChange
+          }
+        });
+        isPlaying = true;
+        document.getElementById('play-btn').textContent = '⏸';
+      }
+      
+      // Try to get thumbnail for background (fallback to generic music bg)
+      updateBlurBackgroundGeneric();
+    }
+    
+    function updateBlurBackgroundGeneric() {
+      // Use a generic music-themed gradient since we don't have video ID
+      const blurBg = document.getElementById('blur-bg');
+      blurBg.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)';
     }
     
     function playVideo(videoId) {
@@ -630,7 +965,8 @@
             autoplay: 1,
             controls: 1,
             modestbranding: 1,
-            rel: 0
+            rel: 0,
+            fs: 1
           },
           events: {
             onStateChange: onPlayerStateChange
@@ -640,13 +976,18 @@
       isPlaying = true;
       document.getElementById('play-btn').textContent = '⏸';
       
-      // Update blur background
+      // Update blur background with video thumbnail
       updateBlurBackground(videoId);
     }
     
     function updateBlurBackground(videoId) {
       const blurBg = document.getElementById('blur-bg');
-      blurBg.style.backgroundImage = `url(https://img.youtube.com/vi/${videoId}/maxresdefault.jpg)`;
+      if (videoId) {
+        blurBg.style.backgroundImage = `url(https://img.youtube.com/vi/${videoId}/maxresdefault.jpg)`;
+      } else {
+        // Fallback gradient
+        blurBg.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)';
+      }
     }
     
     function onPlayerStateChange(event) {
@@ -701,7 +1042,8 @@
       
       if (editMode) {
         btn.textContent = 'Done';
-        btn.style.background = 'rgba(229,9,20,0.9)';
+        btn.style.background = 'rgba(255,255,255,0.2)';
+        btn.style.borderColor = 'rgba(255,255,255,0.4)';
         label.classList.add('active');
         items.forEach(item => {
           item.classList.add('edit-mode');
@@ -710,6 +1052,7 @@
       } else {
         btn.textContent = 'Edit';
         btn.style.background = '';
+        btn.style.borderColor = '';
         label.classList.remove('active');
         items.forEach((item, index) => {
           item.classList.remove('edit-mode');
