@@ -1107,3 +1107,16 @@ def get_chat_group_settlements(chat_group_id):
     settlements = list(sw_settlements_col.find({'group_id': group_id}, {'_id': 0}).sort('settled_at', -1).limit(50))
     
     return jsonify({'settlements': settlements})
+
+
+@splitwise_bp.route('/api/sw/groups/<group_id>/unlink', methods=['POST'])
+def unlink_chat_group(group_id):
+    """Unlink Splitwise group from group chat."""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    g = sw_groups_col.find_one({'group_id': group_id, 'members': username})
+    if not g:
+        return jsonify({'error': 'Group not found'}), 404
+    sw_groups_col.update_one({'group_id': group_id}, {'$unset': {'chat_group_id': ''}})
+    return jsonify({'success': True})

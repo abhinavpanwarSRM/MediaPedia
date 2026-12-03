@@ -855,6 +855,9 @@
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.4rem;margin-top:.6rem;">
             <h2 id="gd-name" style="font-size:1.1rem;font-weight:800;"></h2>
             <div style="display:flex;gap:.3rem;flex-wrap:wrap;">
+              <button id="link-chat-btn" class="btn btn-blue btn-sm" onclick="openLinkChat()" style="display:none;">🔗 Link Chat</button>
+              <button id="open-chat-btn" class="btn btn-blue btn-sm" onclick="openLinkedChat()" style="display:none;">💬 Open Chat</button>
+              <button id="unlink-chat-btn" class="btn btn-ghost btn-sm" onclick="unlinkChat()" style="display:none;">🔓 Unlink</button>
               <button class="btn btn-blue btn-sm" onclick="openAddMember()">+ Member</button>
               <button class="btn btn-ghost btn-sm" onclick="openRenameGroup()">✏️</button>
               <button class="btn btn-danger btn-sm" onclick="deleteGroup()">🗑</button>
@@ -1129,6 +1132,21 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="modal-link-chat" onclick="if(event.target===this)closeModal('modal-link-chat')">
+    <div class="modal-box">
+      <h3>🔗 Link to Group Chat</h3>
+      <p style="font-size:0.85rem;color:var(--muted);margin-bottom:1rem;">Link this Splitwise group to an existing group chat so expenses sync automatically.</p>
+      <span class="form-label">Select Group Chat</span>
+      <select id="link-chat-select" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid var(--border);border-radius:6px;color:var(--text);margin-bottom:0.75rem;font-size:0.9rem;">
+        <option value="">Loading chats...</option>
+      </select>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeModal('modal-link-chat')">Cancel</button>
+        <button class="btn btn-primary" onclick="linkToChat()">Link</button>
+      </div>
+    </div>
+  </div>
+
   <div class="lightbox" id="lightbox" onclick="closeLightbox()">
     <img id="lightbox-img" src="" alt="" />
   </div>
@@ -1306,6 +1324,22 @@
         activeGroup = g;
         document.getElementById('gd-name').textContent = g.name;
         renderGroupCover(g.cover_photo || '');
+        
+        // Show/hide link/open chat buttons based on chat_group_id
+        const linkBtn = document.getElementById('link-chat-btn');
+        const openBtn = document.getElementById('open-chat-btn');
+        const unlinkBtn = document.getElementById('unlink-chat-btn');
+        if (g.chat_group_id) {
+          linkBtn.style.display = 'none';
+          openBtn.style.display = 'inline-block';
+          unlinkBtn.style.display = 'inline-block';
+          openBtn.setAttribute('data-chat-id', g.chat_group_id);
+        } else {
+          linkBtn.style.display = 'inline-block';
+          openBtn.style.display = 'none';
+          unlinkBtn.style.display = 'none';
+        }
+        
         populateMemberSelects(g.members);
         populateSplitChips(g.members);
         document.getElementById('group-detail').style.display = 'block';
@@ -1462,6 +1496,145 @@
         selectGroup(activeGroupId);
         loadGroups();
       });
+    }
+
+    // ── Link to Chat ────────────────────────────────────────────────────────
+    function openLinkChat() {
+      if (!activeGroup) return;
+      openModal('modal-link-chat');
+      
+      // Load user's group chats
+      fetch('/api/groups')
+        .then(r => r.json())
+        .then(chats => {
+          const select = document.getElementById('link-chat-select');
+          
+          // Filter chats: only show chats without existing Splitwise link
+          fetch('/api/sw/groups')
+            .then(r => r.json())
+            .then(swGroups => {
+              const linkedChatIds = swGroups
+                .filter(g => g.chat_group_id)
+                .map(g => g.chat_group_id);
+              
+              const availableChats = chats.filter(c => !linkedChatIds.includes(c.group_id));
+              
+              let options = '<option value="">Select existing chat...</option>';
+              options += '<option value="__CREATE_NEW__">➕ Create New Group Chat</option>';
+              
+              if (availableChats.length > 0) {
+                options += availableChats.map(c => 
+                  `<option value="${c.group_id}">${c.name} (${c.members.length} members)</option>`
+                ).join('');
+              }
+              
+              select.innerHTML = options;
+            });
+        })
+        .catch(() => {
+          document.getElementById('link-chat-select').innerHTML = 
+            '<option value="">Failed to load chats</option>';
+        });
+    }
+
+    function linkToChat() {
+      const chatGroupId = document.getElementById('link-chat-select').value;
+      if (!chatGroupId) {
+        toast('Please select an option', 'error');
+        return;
+      }
+      
+      // Handle create new chat
+      if (chatGroupId === '__CREATE_NEW__') {
+        const chatName = prompt('Group chat name:', activeGroup.name);
+        if (!chatName) return;
+        
+        // Create new group chat with same members
+        fetch('/api/groups', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            name: chatName,
+            members: activeGroup.members.filter(m => m !== ME)
+          })
+        })
+          .then(r => r.json())
+          .then(chatData => {
+            if (chatData.error) {
+              toast(chatData.error, 'error');
+              return;
+            }
+            
+            // Now link the newly created chat
+            return fetch('/api/sw/link_chat_group', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({
+                sw_group_id: activeGroupId,
+                chat_group_id: chatData.group_id
+              })
+            });
+          })
+          .then(r => r.json())
+          .then(d => {
+            if (d.error) {
+              toast(d.error, 'error');
+              return;
+            }
+            closeModal('modal-link-chat');
+            toast('✅ Chat created and linked!', 'success');
+            selectGroup(activeGroupId);
+          })
+          .catch(() => toast('Failed to create and link', 'error'));
+        
+        return;
+      }
+      
+      // Link to existing chat
+      fetch('/api/sw/link_chat_group', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          sw_group_id: activeGroupId,
+          chat_group_id: chatGroupId
+        })
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) {
+            toast(d.error, 'error');
+            return;
+          }
+          closeModal('modal-link-chat');
+          toast('✅ Linked to chat!', 'success');
+          selectGroup(activeGroupId);
+        })
+        .catch(() => toast('Failed to link', 'error'));
+    }
+    
+    function unlinkChat() {
+      if (!confirm('Unlink this Splitwise group from the chat? Both will continue to exist separately.')) return;
+      
+      fetch('/api/sw/groups/' + activeGroupId + '/unlink', {
+        method: 'POST'
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) {
+            toast(d.error, 'error');
+            return;
+          }
+          toast('✅ Unlinked from chat', 'success');
+          selectGroup(activeGroupId); // Refresh to show link button again
+        })
+        .catch(() => toast('Failed to unlink', 'error'));
+    }
+
+    function openLinkedChat() {
+      const chatId = document.getElementById('open-chat-btn').getAttribute('data-chat-id');
+      if (chatId) {
+        window.location.href = '/group/' + chatId;
+      }
     }
 
     function deleteGroup() {

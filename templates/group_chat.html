@@ -1535,7 +1535,8 @@
     <div style="background:var(--whatsapp-header);border-radius:12px;padding:1.2rem;width:100%;max-width:600px;max-height:88vh;display:flex;flex-direction:column;gap:0.75rem;">
       <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:0.5rem;border-bottom:1px solid var(--whatsapp-border);">
         <h3 style="font-size:0.95rem;font-weight:600;color:#fff;display:flex;align-items:center;gap:0.5rem;"><i class="fas fa-wallet" style="color:var(--whatsapp-green)"></i> Group Expenses</h3>
-        <div style="display:flex;gap:0.3rem;">
+        <div style="display:flex;gap:0.3rem;align-items:center;">
+          <button onclick="openGroupSettings()" style="background:rgba(255,255,255,0.08);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.5rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;margin-right:0.3rem;" title="Group Settings"><i class="fas fa-cog"></i></button>
           <button onclick="showExpenseTab('summary')" id="tab-summary" class="expense-tab active" style="background:rgba(0,168,132,0.2);border:none;color:var(--whatsapp-green);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Summary</button>
           <button onclick="showExpenseTab('list')" id="tab-list" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Expenses</button>
           <button onclick="showExpenseTab('graphs')" id="tab-graphs" class="expense-tab" style="background:rgba(255,255,255,0.05);border:none;color:var(--whatsapp-gray);border-radius:6px;padding:0.3rem 0.7rem;font-size:0.75rem;cursor:pointer;transition:all 0.2s;">Charts</button>
@@ -2276,6 +2277,151 @@
     function closeExpenses() {
       document.getElementById('expenses-modal').style.display = 'none';
     }
+    
+    function openGroupSettings() {
+      if (!expenseData || !expenseData.sw_group) return;
+      
+      const modalHTML = `
+        <div id="group-settings-modal" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s;">
+          <div style="background:var(--chat-bg);border-radius:12px;width:min(90%,420px);padding:1.2rem;max-height:85vh;overflow-y:auto;">
+            <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--whatsapp-green);">⚙️ Group Settings</h3>
+            
+            <div style="margin-bottom:1.2rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Group Name</div>
+              <div style="display:flex;gap:0.5rem;">
+                <input type="text" id="settings-group-name" value="${expenseData.sw_group.name}" 
+                  style="flex:1;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);font-size:0.9rem;">
+                <button onclick="renameGroupFromChat()" style="background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.5rem 1rem;font-size:0.85rem;cursor:pointer;white-space:nowrap;">Rename</button>
+              </div>
+            </div>
+            
+            <div style="margin-bottom:1.2rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Cover Photo</div>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <label style="background:rgba(255,255,255,0.08);border:none;color:var(--text-color);border-radius:6px;padding:0.5rem 1rem;font-size:0.85rem;cursor:pointer;">
+                  🖼 Upload
+                  <input type="file" id="settings-cover-upload" accept="image/*" style="display:none" onchange="uploadGroupCover(this)" />
+                </label>
+                ${expenseData.sw_group.cover_photo ? '<button onclick="removeGroupCover()" style="background:rgba(255,0,0,0.2);border:none;color:#ff6b6b;border-radius:6px;padding:0.5rem 1rem;font-size:0.85rem;cursor:pointer;">✕ Remove</button>' : ''}
+              </div>
+              ${expenseData.sw_group.cover_photo ? `<img src="${expenseData.sw_group.cover_photo}" style="width:100%;max-width:300px;margin-top:0.5rem;border-radius:6px;" />` : ''}
+            </div>
+            
+            <div style="margin-bottom:1.2rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Export</div>
+              <button onclick="exportToPDF()" style="background:rgba(255,255,255,0.08);border:none;color:var(--text-color);border-radius:6px;padding:0.65rem 1rem;font-size:0.85rem;cursor:pointer;width:100%;text-align:left;">📄 Export as PDF</button>
+            </div>
+            
+            <div style="margin-bottom:1.2rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:#ff6b6b;">Danger Zone</div>
+              <button onclick="deleteGroupFromChat()" style="background:rgba(255,0,0,0.15);border:none;color:#ff6b6b;border-radius:6px;padding:0.65rem 1rem;font-size:0.85rem;cursor:pointer;width:100%;text-align:left;">🗑 Delete Group</button>
+            </div>
+            
+            <button onclick="closeGroupSettings()" style="width:100%;background:rgba(255,255,255,0.1);border:none;color:var(--text-color);border-radius:6px;padding:0.75rem;font-size:0.95rem;cursor:pointer;">Close</button>
+          </div>
+        </div>
+      `;
+      
+      document.body.insertAdjacentHTML('beforeend', modalHTML);
+    }
+    
+    function closeGroupSettings() {
+      const modal = document.getElementById('group-settings-modal');
+      if (modal) modal.remove();
+    }
+    
+    function renameGroupFromChat() {
+      const newName = document.getElementById('settings-group-name').value.trim();
+      if (!newName) {
+        alert('Please enter a name');
+        return;
+      }
+      
+      fetch(`/api/sw/groups/${expenseData.sw_group.group_id}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: newName})
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) {
+            alert(data.error);
+            return;
+          }
+          alert('✅ Group renamed!');
+          closeGroupSettings();
+          loadExpenses();
+        })
+        .catch(() => alert('Failed to rename'));
+    }
+    
+    function uploadGroupCover(input) {
+      const file = input.files[0];
+      if (!file) return;
+      
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      fetch(`/api/sw/groups/${expenseData.sw_group.group_id}/cover`, {
+        method: 'POST',
+        body: formData
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) {
+            alert(data.error);
+            return;
+          }
+          alert('✅ Cover photo updated!');
+          closeGroupSettings();
+          loadExpenses();
+        })
+        .catch(() => alert('Failed to upload'));
+    }
+    
+    function removeGroupCover() {
+      if (!confirm('Remove cover photo?')) return;
+      
+      fetch(`/api/sw/groups/${expenseData.sw_group.group_id}/cover`, {
+        method: 'DELETE'
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) {
+            alert(data.error);
+            return;
+          }
+          alert('✅ Cover removed!');
+          closeGroupSettings();
+          loadExpenses();
+        })
+        .catch(() => alert('Failed to remove'));
+    }
+    
+    function deleteGroupFromChat() {
+      if (!confirm('Delete this expense group? All expenses and settlements will be permanently deleted. This cannot be undone!')) return;
+      if (!confirm('Are you absolutely sure? Type DELETE to confirm')) return;
+      
+      fetch(`/api/sw/groups/${expenseData.sw_group.group_id}`, {
+        method: 'DELETE'
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) {
+            alert(data.error);
+            return;
+          }
+          alert('Group deleted');
+          closeGroupSettings();
+          closeExpenses();
+        })
+        .catch(() => alert('Failed to delete'));
+    }
+    
+    function exportToPDF() {
+      alert('Generating PDF... This may take a moment.');
+      window.open(`/api/sw/groups/${expenseData.sw_group.group_id}/export_pdf`, '_blank');
+    }
 
     function showExpenseTab(tab) {
       currentExpenseTab = tab;
@@ -2742,20 +2888,62 @@
       return emojis[cat] || '📌';
     }
 
-    function settleDebt(toUser, amount) {
-      if (!confirm(`Mark ₹${amount} as paid to ${toUser}?`)) return;
+    function settleDebt(toUser, suggestedAmount) {
+      const modalHTML = `
+        <div id="settle-modal" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s;">
+          <div style="background:var(--chat-bg);border-radius:12px;width:min(90%,380px);padding:1.2rem;">
+            <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--whatsapp-green);">💰 Record Payment</h3>
+            
+            <div style="margin-bottom:0.75rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.3rem;color:var(--whatsapp-gray);">Paying to:</div>
+              <div style="font-size:1rem;font-weight:700;">${toUser}</div>
+            </div>
+            
+            <input type="number" id="settle-amount-input" value="${suggestedAmount || ''}" placeholder="Amount (₹)" step="0.01" 
+              style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+            
+            <input type="text" id="settle-note-input" placeholder="Note (optional, e.g., UPI ref: 123456)" 
+              style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+            
+            <div style="display:flex;gap:0.6rem;">
+              <button onclick="submitSettle('${toUser}')" style="flex:1;background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.75rem;font-size:0.95rem;font-weight:600;cursor:pointer;">Record</button>
+              <button onclick="closeSettleModal()" style="background:rgba(255,255,255,0.1);border:none;color:var(--text-color);border-radius:6px;padding:0.75rem 1rem;font-size:0.95rem;cursor:pointer;">Cancel</button>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      document.body.insertAdjacentHTML('beforeend', modalHTML);
+      document.getElementById('settle-amount-input').focus();
+    }
+    
+    function closeSettleModal() {
+      const modal = document.getElementById('settle-modal');
+      if (modal) modal.remove();
+    }
+    
+    function submitSettle(toUser) {
+      const amount = parseFloat(document.getElementById('settle-amount-input').value);
+      const note = document.getElementById('settle-note-input').value.trim();
+      
+      if (!amount || amount <= 0) {
+        alert('Please enter a valid amount');
+        return;
+      }
       
       fetch(`/api/sw/chat_group/${GROUP_ID}/settle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to_user: toUser, amount: amount })
+        body: JSON.stringify({ to_user: toUser, amount: amount, note: note })
       })
         .then(r => r.json())
         .then(data => {
           if (data.error) { alert(data.error); return; }
+          closeSettleModal();
           alert('✅ Payment recorded!');
           loadExpenses();
-          sendMessage(`✅ Paid ₹${amount} to ${toUser}`);
+          const noteMsg = note ? ` (${note})` : '';
+          sendMessage(`✅ Paid ₹${amount} to ${toUser}${noteMsg}`);
         })
         .catch(() => alert('Failed to record payment'));
     }
@@ -2794,6 +2982,8 @@
         .catch(() => alert('Failed to create expense group'));
     }
 
+    let expensePhotoUrl = null;
+    
     function addExpenseAdvanced() {
       const allMembers = {{ group.members | tojson }};
       
@@ -2819,17 +3009,60 @@
             </select>
             
             <select id="exp-category" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
-              <option value="food">🍽️ Food & Dining</option>
-              <option value="travel">✈️ Travel</option>
-              <option value="entertainment">🎬 Entertainment</option>
-              <option value="shopping">🛍️ Shopping</option>
+              <option value="food">🍽 Food</option>
               <option value="groceries">🛒 Groceries</option>
+              <option value="restaurant">🍴 Restaurant</option>
+              <option value="cafe">☕ Cafe</option>
+              <option value="fast_food">🍔 Fast Food</option>
+              <option value="delivery">📦 Delivery</option>
+              <option value="alcohol">🍷 Alcohol</option>
+              <option value="travel">✈️ Travel</option>
+              <option value="flight">🛫 Flight</option>
+              <option value="train">🚂 Train</option>
+              <option value="bus">🚌 Bus</option>
+              <option value="taxi">🚕 Taxi</option>
+              <option value="uber">🚗 Uber</option>
+              <option value="fuel">⛽ Fuel</option>
+              <option value="parking">🅿️ Parking</option>
               <option value="rent">🏠 Rent</option>
-              <option value="utilities">⚡ Utilities</option>
-              <option value="health">💊 Health</option>
+              <option value="utilities">💡 Utilities</option>
+              <option value="electricity">⚡ Electricity</option>
+              <option value="water">💧 Water</option>
+              <option value="gas">🔥 Gas</option>
+              <option value="internet">🌐 Internet</option>
+              <option value="phone">📱 Phone</option>
+              <option value="entertainment">🎭 Entertainment</option>
+              <option value="movies">🎬 Movies</option>
+              <option value="concerts">🎵 Concerts</option>
+              <option value="sports">⚽ Sports</option>
+              <option value="games">🎮 Games</option>
+              <option value="streaming">📺 Streaming</option>
+              <option value="shopping">🛍 Shopping</option>
+              <option value="clothing">👕 Clothing</option>
+              <option value="electronics">💻 Electronics</option>
+              <option value="accessories">⌚ Accessories</option>
+              <option value="cosmetics">💄 Cosmetics</option>
+              <option value="gifts">🎁 Gifts</option>
+              <option value="health">🏥 Health</option>
+              <option value="medical">💊 Medical</option>
+              <option value="gym">🏋️ Gym</option>
+              <option value="pharmacy">💉 Pharmacy</option>
               <option value="education">📚 Education</option>
-              <option value="other">📌 Other</option>
+              <option value="tuition">📖 Tuition</option>
+              <option value="books">📕 Books</option>
+              <option value="courses">🎓 Courses</option>
+              <option value="subscriptions">📋 Subscriptions</option>
+              <option value="bills">🧾 Bills</option>
+              <option value="insurance">🛡️ Insurance</option>
+              <option value="personal_care">🧴 Personal Care</option>
+              <option value="pets">🐾 Pets</option>
+              <option value="children">👶 Children</option>
+              <option value="charity">🤝 Charity</option>
+              <option value="business">💼 Business</option>
+              <option value="other" selected>📌 Other</option>
             </select>
+            
+            <input type="date" id="exp-date" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;" />
             
             <div style="margin-bottom:0.75rem;">
               <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Split among:</div>
@@ -2837,6 +3070,32 @@
                 ${memberCheckboxes}
               </div>
               <button onclick="toggleAllMembers()" style="margin-top:0.5rem;background:rgba(255,255,255,0.08);border:none;color:var(--whatsapp-gray);border-radius:4px;padding:0.4rem 0.75rem;font-size:0.75rem;cursor:pointer;">Toggle All</button>
+            </div>
+            
+            <div style="margin-bottom:0.75rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Split type:</div>
+              <select id="exp-splittype" onchange="updateSplitTypeUI()" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);font-size:0.9rem;">
+                <option value="equal">Equal</option>
+                <option value="exact">Exact amounts</option>
+                <option value="percent">Percentages</option>
+              </select>
+              <div id="split-inputs-container" style="display:none;margin-top:0.5rem;"></div>
+            </div>
+            
+            <div style="margin-bottom:0.75rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Receipt (optional):</div>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <label style="background:rgba(255,255,255,0.08);border:none;color:var(--text-color);border-radius:6px;padding:0.5rem 1rem;font-size:0.85rem;cursor:pointer;">
+                  🖼 Gallery
+                  <input type="file" id="exp-photo-gallery" accept="image/*" style="display:none" onchange="handleExpensePhotoUpload(this)" />
+                </label>
+                <label style="background:rgba(255,255,255,0.08);border:none;color:var(--text-color);border-radius:6px;padding:0.5rem 1rem;font-size:0.85rem;cursor:pointer;">
+                  📷 Camera
+                  <input type="file" id="exp-photo-camera" accept="image/*" capture="environment" style="display:none" onchange="handleExpensePhotoUpload(this)" />
+                </label>
+              </div>
+              <img id="exp-photo-preview" style="display:none;width:100%;max-width:200px;margin-top:0.5rem;border-radius:6px;cursor:pointer;" onclick="openLightbox(this.src)" />
+              <button id="exp-photo-remove" onclick="removeExpensePhoto()" style="display:none;margin-top:0.5rem;background:rgba(255,0,0,0.2);border:none;color:#ff6b6b;border-radius:4px;padding:0.4rem 0.75rem;font-size:0.75rem;cursor:pointer;">✕ Remove</button>
             </div>
             
             <div style="display:flex;gap:0.6rem;margin-top:1rem;">
@@ -2849,6 +3108,7 @@
       
       document.body.insertAdjacentHTML('beforeend', modalHTML);
       document.getElementById('exp-desc').focus();
+      document.getElementById('exp-date').value = new Date().toISOString().split('T')[0];
     }
     
     function toggleAllMembers() {
@@ -2867,6 +3127,8 @@
       const amount = parseFloat(document.getElementById('exp-amount').value);
       const paidBy = document.getElementById('exp-paidby').value;
       const category = document.getElementById('exp-category').value;
+      const splitType = document.getElementById('exp-splittype').value;
+      const date = document.getElementById('exp-date').value;
       
       const selectedMembers = Array.from(document.querySelectorAll('#member-selection input[type="checkbox"]:checked'))
         .map(cb => cb.value);
@@ -2875,17 +3137,32 @@
       if (!amount || isNaN(amount) || amount <= 0) { alert('Please enter a valid amount'); return; }
       if (selectedMembers.length === 0) { alert('Please select at least one person to split with'); return; }
       
+      const body = {
+        description: desc,
+        amount: amount,
+        paid_by: paidBy,
+        category: category,
+        split_type: splitType,
+        split_among: selectedMembers,
+        date: date || new Date().toISOString().split('T')[0]
+      };
+      
+      // Add custom splits if not equal
+      if (splitType !== 'equal') {
+        const splits = getSplitsFromInputs(selectedMembers, splitType);
+        if (!splits) return; // validation failed
+        body.splits = splits;
+      }
+      
+      // Add image if uploaded
+      if (expensePhotoUrl) {
+        body.image_url = expensePhotoUrl;
+      }
+      
       fetch(`/api/sw/chat_group/${GROUP_ID}/add_expense`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          description: desc,
-          amount: amount,
-          paid_by: paidBy,
-          category: category,
-          split_type: 'equal',
-          split_among: selectedMembers
-        })
+        body: JSON.stringify(body)
       })
         .then(r => r.json())
         .then(data => {
@@ -2899,6 +3176,88 @@
           sendMessage(`💸 ${ME} added expense: ${desc} - ₹${amount} (${splitInfo})`);
         })
         .catch(() => alert('Failed to add expense'));
+    }
+    
+    function updateSplitTypeUI() {
+      const splitType = document.getElementById('exp-splittype').value;
+      const container = document.getElementById('split-inputs-container');
+      const amount = parseFloat(document.getElementById('exp-amount').value) || 0;
+      const selectedMembers = Array.from(document.querySelectorAll('#member-selection input[type="checkbox"]:checked'))
+        .map(cb => cb.value);
+      
+      if (splitType === 'equal' || selectedMembers.length === 0) {
+        container.style.display = 'none';
+        return;
+      }
+      
+      container.style.display = 'block';
+      const unit = splitType === 'percent' ? '%' : '₹';
+      const perPerson = splitType === 'exact' ? (amount / selectedMembers.length).toFixed(2) : (100 / selectedMembers.length).toFixed(2);
+      
+      container.innerHTML = selectedMembers.map(m => `
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <span style="flex:1;font-size:0.85rem;">${m}</span>
+          <input type="number" step="0.01" value="${perPerson}" data-member="${m}" 
+            style="width:80px;padding:0.4rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:4px;color:var(--text-color);font-size:0.85rem;" 
+            placeholder="${unit}" />
+        </div>
+      `).join('');
+    }
+    
+    function getSplitsFromInputs(members, splitType) {
+      const splits = {};
+      const inputs = document.querySelectorAll('#split-inputs-container input[type="number"]');
+      let total = 0;
+      
+      inputs.forEach(input => {
+        const member = input.getAttribute('data-member');
+        const value = parseFloat(input.value) || 0;
+        splits[member] = value;
+        total += value;
+      });
+      
+      const amount = parseFloat(document.getElementById('exp-amount').value);
+      if (splitType === 'percent' && Math.abs(total - 100) > 0.01) {
+        alert(`Percentages must add up to 100% (currently ${total.toFixed(2)}%)`);
+        return null;
+      }
+      if (splitType === 'exact' && Math.abs(total - amount) > 0.01) {
+        alert(`Amounts must add up to ₹${amount} (currently ₹${total.toFixed(2)})`);
+        return null;
+      }
+      
+      return splits;
+    }
+    
+    function handleExpensePhotoUpload(input) {
+      const file = input.files[0];
+      if (!file) return;
+      
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      fetch(`/api/groups/${GROUP_ID}/photo`, {
+        method: 'POST',
+        body: formData
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.url) {
+            expensePhotoUrl = data.url;
+            document.getElementById('exp-photo-preview').src = data.url;
+            document.getElementById('exp-photo-preview').style.display = 'block';
+            document.getElementById('exp-photo-remove').style.display = 'inline-block';
+          }
+        })
+        .catch(() => alert('Failed to upload photo'));
+    }
+    
+    function removeExpensePhoto() {
+      expensePhotoUrl = null;
+      document.getElementById('exp-photo-preview').style.display = 'none';
+      document.getElementById('exp-photo-remove').style.display = 'none';
+      document.getElementById('exp-photo-gallery').value = '';
+      document.getElementById('exp-photo-camera').value = '';
     }
 
     document.getElementById('expenses-modal').addEventListener('click', e => {

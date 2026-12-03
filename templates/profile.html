@@ -530,6 +530,48 @@
       </div>
     </div>
 
+    {% if splitwise_summary %}
+    <div style="background:rgba(46,213,115,0.08);border:1px solid rgba(46,213,115,0.2);border-radius:12px;padding:1rem;margin-bottom:2rem;">
+      <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem;">
+        <span style="font-size:1.3rem;">💰</span>
+        <h3 style="font-size:0.95rem;font-weight:700;color:#2ed573;">Splitwise Balance</h3>
+      </div>
+      
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:0.6rem;margin-bottom:0.75rem;">
+        <div style="background:rgba(255,255,255,0.04);padding:0.65rem;border-radius:8px;text-align:center;">
+          <div style="font-size:1.1rem;font-weight:800;color:#2ed573;">₹{{ splitwise_summary.total_owed }}</div>
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:0.2rem;">You're Owed</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.04);padding:0.65rem;border-radius:8px;text-align:center;">
+          <div style="font-size:1.1rem;font-weight:800;color:#ff6b6b;">₹{{ splitwise_summary.total_owes }}</div>
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:0.2rem;">You Owe</div>
+        </div>
+        <div style="background:rgba(255,255,255,0.04);padding:0.65rem;border-radius:8px;text-align:center;">
+          <div style="font-size:1.1rem;font-weight:800;color:{% if splitwise_summary.net_balance >= 0 %}#2ed573{% else %}#ff6b6b{% endif %};">₹{{ splitwise_summary.net_balance }}</div>
+          <div style="font-size:0.72rem;color:var(--muted);margin-top:0.2rem;">Net Balance</div>
+        </div>
+      </div>
+      
+      {% if splitwise_summary.groups %}
+      <div style="margin-top:0.75rem;">
+        <div style="font-size:0.8rem;font-weight:600;color:var(--muted);margin-bottom:0.4rem;text-transform:uppercase;letter-spacing:0.5px;">Per Group:</div>
+        {% for grp in splitwise_summary.groups %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0.6rem;background:rgba(255,255,255,0.03);border-radius:6px;margin-bottom:0.3rem;">
+          <span style="font-size:0.85rem;color:#fff;">{{ grp.group_name }}</span>
+          <span style="font-size:0.9rem;font-weight:700;color:{% if grp.balance >= 0 %}#2ed573{% else %}#ff6b6b{% endif %};">
+            {% if grp.balance >= 0 %}+{% endif %}₹{{ grp.balance }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      
+      <a href="/splitwise" style="display:inline-block;margin-top:0.75rem;padding:0.5rem 1rem;background:rgba(46,213,115,0.15);border:1px solid rgba(46,213,115,0.3);border-radius:6px;color:#2ed573;text-decoration:none;font-size:0.82rem;font-weight:600;transition:all 0.2s;">
+        View All Groups →
+      </a>
+    </div>
+    {% endif %}
+
     <div id="koc-section" style="display:none;margin-bottom:2rem;"></div>
     <div id="games-section" style="display:none;margin-bottom:2rem;"></div>
 
