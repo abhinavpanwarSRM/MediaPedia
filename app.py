@@ -1216,20 +1216,6 @@ def update_author_song(song_id):
     except:
         return jsonify({'error': 'Invalid song ID'}), 400
 
-@app.route('/authors_choice_music/manage')
-def manage_author_songs():
-    if 'username' not in session or session['username'] != 'abhinav':
-        return redirect(url_for('authors_choice_music'))
-    
-    songs = []
-    if author_songs_collection is not None:
-        songs = list(author_songs_collection.find().sort('position', 1))
-        # Convert ObjectId to string for JSON serialization
-        for song in songs:
-            song['_id'] = str(song['_id'])
-    
-    return render_template('authors_choice_music_manage.html', username='abhinav', songs=songs)
-
 @app.route('/api/youtube_search')
 def youtube_search():
     query = request.args.get('q', '')

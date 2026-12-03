@@ -200,6 +200,9 @@
       cursor: pointer;
       transition: all 0.3s;
       border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
     
     .song-item:hover {
@@ -212,10 +215,59 @@
       border-color: var(--primary);
     }
     
+    .drag-handle {
+      cursor: grab;
+      color: var(--muted);
+      font-size: 1.2rem;
+      display: none;
+      user-select: none;
+    }
+    
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+    
+    .song-item.edit-mode .drag-handle {
+      display: block;
+    }
+    
+    .song-content {
+      flex: 1;
+      min-width: 0;
+    }
+    
     .song-name {
       font-size: 0.95rem;
       font-weight: 600;
       margin-bottom: 0.3rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    
+    .song-name-input {
+      width: 100%;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.5rem;
+      border-radius: 4px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      display: none;
+    }
+    
+    .song-name-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    
+    .song-item.edit-mode .song-name {
+      display: none;
+    }
+    
+    .song-item.edit-mode .song-name-input {
+      display: block;
     }
     
     .song-index {
@@ -223,12 +275,66 @@
       color: var(--muted);
     }
     
+    .song-actions {
+      display: none;
+      gap: 0.25rem;
+    }
+    
+    .song-item.edit-mode .song-actions {
+      display: flex;
+    }
+    
+    .icon-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    
+    .icon-btn:hover {
+      background: rgba(255,255,255,0.1);
+    }
+    
+    .icon-btn.delete:hover {
+      background: rgba(229,9,20,0.2);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    
     {% if username == 'abhinav' %}
     .admin-controls {
       padding: 1rem;
       border-top: 1px solid var(--border);
       display: flex;
+      flex-direction: column;
       gap: 0.5rem;
+    }
+    
+    .admin-btn-row {
+      display: flex;
+      gap: 0.5rem;
+    }
+    
+    .edit-mode-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 0.5rem;
+      background: rgba(229,9,20,0.1);
+      border-radius: 6px;
+      display: none;
+    }
+    
+    .edit-mode-label.active {
+      display: block;
     }
     {% endif %}
     
@@ -285,9 +391,19 @@
     <div class="playlist-songs" id="playlist-songs">
       {% if songs %}
         {% for song in songs %}
-        <div class="song-item" data-index="{{ loop.index0 }}" onclick="playSongAt({{ loop.index0 }})">
-          <div class="song-name">{{ song.name }}</div>
-          <div class="song-index">#{{ loop.index }}</div>
+        <div class="song-item" data-index="{{ loop.index0 }}" data-id="{{ song._id }}" onclick="playSongAt({{ loop.index0 }})">
+          <div class="drag-handle">⋮⋮</div>
+          <div class="song-content">
+            <div class="song-name">{{ song.name }}</div>
+            <input type="text" class="song-name-input" value="{{ song.name }}" data-original="{{ song.name }}" />
+            <div class="song-index">#{{ loop.index }}</div>
+          </div>
+          <div class="song-actions">
+            <button class="icon-btn" onclick="event.stopPropagation(); moveSong('{{ song._id }}', 'up')" title="Move Up">↑</button>
+            <button class="icon-btn" onclick="event.stopPropagation(); moveSong('{{ song._id }}', 'down')" title="Move Down">↓</button>
+            <button class="icon-btn" onclick="event.stopPropagation(); saveSongEdit('{{ song._id }}')" title="Save">✓</button>
+            <button class="icon-btn delete" onclick="event.stopPropagation(); deleteSong('{{ song._id }}')" title="Delete">🗑</button>
+          </div>
         </div>
         {% endfor %}
       {% else %}
@@ -303,8 +419,13 @@
     
     {% if username == 'abhinav' %}
     <div class="admin-controls">
-      <button class="player-btn" style="flex:1;" onclick="openAddModal()">+ Add Songs</button>
-      <button class="player-btn" onclick="openManageModal()">⚙ Manage</button>
+      <div class="edit-mode-label" id="edit-mode-label">
+        🎵 Edit Mode: Drag to reorder, click name to edit, or delete songs
+      </div>
+      <div class="admin-btn-row">
+        <button class="player-btn" style="flex:1;" onclick="openAddModal()">+ Add Songs</button>
+        <button class="player-btn" onclick="toggleEditMode()" id="edit-mode-btn">✏️ Edit</button>
+      </div>
     </div>
     {% endif %}
   </div>
@@ -435,6 +556,33 @@
     
     // Admin functions
     {% if username == 'abhinav' %}
+    let editMode = false;
+    
+    function toggleEditMode() {
+      editMode = !editMode;
+      const btn = document.getElementById('edit-mode-btn');
+      const label = document.getElementById('edit-mode-label');
+      const items = document.querySelectorAll('.song-item');
+      
+      if (editMode) {
+        btn.textContent = '✓ Done';
+        btn.style.background = 'var(--primary)';
+        label.classList.add('active');
+        items.forEach(item => {
+          item.classList.add('edit-mode');
+          item.onclick = null; // Disable play on click in edit mode
+        });
+      } else {
+        btn.textContent = '✏️ Edit';
+        btn.style.background = '';
+        label.classList.remove('active');
+        items.forEach((item, index) => {
+          item.classList.remove('edit-mode');
+          item.onclick = () => playSongAt(index); // Re-enable play on click
+        });
+      }
+    }
+    
     function openAddModal() {
       const names = prompt('Enter song names (one per line):\n\nExample:\nShape of You - Ed Sheeran\nBlinding Lights - The Weeknd\nLevitating - Dua Lipa');
       if (!names) return;
@@ -455,9 +603,155 @@
         });
     }
     
-    function openManageModal() {
-      window.location.href = '/authors_choice_music/manage';
+    function saveSongEdit(id) {
+      const item = document.querySelector(`[data-id="${id}"]`);
+      const input = item.querySelector('.song-name-input');
+      const newName = input.value.trim();
+      
+      if (!newName) {
+        alert('Song name cannot be empty');
+        input.value = input.dataset.original;
+        return;
+      }
+      
+      fetch(`/api/authors_choice_music/${id}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: newName})
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) {
+            alert(d.error);
+            input.value = input.dataset.original;
+          } else {
+            const nameDiv = item.querySelector('.song-name');
+            nameDiv.textContent = newName;
+            input.dataset.original = newName;
+            // Update songs array
+            const index = parseInt(item.dataset.index);
+            songs[index].name = newName;
+          }
+        });
     }
+    
+    function deleteSong(id) {
+      if (!confirm('Delete this song?')) return;
+      
+      fetch(`/api/authors_choice_music/${id}`, {
+        method: 'DELETE'
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) {
+            alert(d.error);
+          } else {
+            location.reload();
+          }
+        });
+    }
+    
+    function moveSong(id, direction) {
+      const container = document.getElementById('playlist-songs');
+      const rows = Array.from(container.querySelectorAll('.song-item'));
+      const currentRow = rows.find(r => r.dataset.id === id);
+      const currentIndex = rows.indexOf(currentRow);
+      
+      if (direction === 'up' && currentIndex > 0) {
+        container.insertBefore(currentRow, rows[currentIndex - 1]);
+      } else if (direction === 'down' && currentIndex < rows.length - 1) {
+        container.insertBefore(rows[currentIndex + 1], currentRow);
+      }
+      
+      // Update positions and indices
+      updatePositionsAfterMove();
+    }
+    
+    function updatePositionsAfterMove() {
+      const rows = Array.from(document.querySelectorAll('.song-item'));
+      
+      rows.forEach((row, index) => {
+        const id = row.dataset.id;
+        row.dataset.index = index;
+        const indexEl = row.querySelector('.song-index');
+        indexEl.textContent = `#${index + 1}`;
+        
+        // Send position update to server
+        fetch(`/api/authors_choice_music/${id}`, {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({position: index})
+        });
+      });
+      
+      // Reload songs array
+      location.reload();
+    }
+    
+    // Drag and drop support
+    document.addEventListener('DOMContentLoaded', () => {
+      const container = document.getElementById('playlist-songs');
+      if (!container) return;
+      
+      let draggedElement = null;
+      
+      function setupDragDrop() {
+        const rows = container.querySelectorAll('.song-item');
+        
+        rows.forEach(row => {
+          const handle = row.querySelector('.drag-handle');
+          
+          handle.addEventListener('mousedown', () => {
+            if (editMode) {
+              row.draggable = true;
+            }
+          });
+          
+          row.addEventListener('dragstart', (e) => {
+            if (!editMode) return;
+            draggedElement = row;
+            row.style.opacity = '0.5';
+          });
+          
+          row.addEventListener('dragend', () => {
+            row.draggable = false;
+            row.style.opacity = '1';
+            updatePositionsAfterMove();
+          });
+          
+          row.addEventListener('dragover', (e) => {
+            if (!editMode) return;
+            e.preventDefault();
+          });
+          
+          row.addEventListener('drop', (e) => {
+            if (!editMode) return;
+            e.preventDefault();
+            if (draggedElement !== row) {
+              const allRows = Array.from(container.children);
+              const draggedIndex = allRows.indexOf(draggedElement);
+              const targetIndex = allRows.indexOf(row);
+              
+              if (draggedIndex < targetIndex) {
+                container.insertBefore(draggedElement, row.nextSibling);
+              } else {
+                container.insertBefore(draggedElement, row);
+              }
+            }
+          });
+        });
+      }
+      
+      // Initial setup
+      setupDragDrop();
+      
+      // Re-setup when toggling edit mode
+      window.addEventListener('click', (e) => {
+        if (e.target.id === 'edit-mode-btn') {
+          setTimeout(setupDragDrop, 100);
+        }
+      });
+    });
     {% endif %}
     
     // Keyboard shortcuts
