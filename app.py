@@ -1116,6 +1116,150 @@ def ac_search():
         hits = df[df['Movie Name'].str.lower().str.contains(q, na=False)].head(8)
         return jsonify([{'id': int(r['ID']), 'title': r['Movie Name']} for _, r in hits.iterrows()])
 
+# ===== Authors Choice Music =====
+author_songs_collection = None
+try:
+    if db is not None:
+        author_songs_collection = db.author_songs
+        author_songs_collection.create_index([('position', 1)])
+except Exception as e:
+    log.error('Failed to init author_songs: %s', e)
+
+@app.route('/authors_choice_music')
+def authors_choice_music():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    username = session['username']
+    
+    # Fetch all songs sorted by position
+    songs = []
+    if author_songs_collection is not None:
+        songs = list(author_songs_collection.find().sort('position', 1))
+        # Convert ObjectId to string for JSON serialization
+        for song in songs:
+            song['_id'] = str(song['_id'])
+    
+    return render_template('authors_choice_music.html', username=username, songs=songs)
+
+@app.route('/api/authors_choice_music', methods=['POST'])
+def add_author_songs():
+    if current_user() != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    if author_songs_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    data = request.get_json()
+    song_names = data.get('songs', [])
+    
+    if not song_names or not isinstance(song_names, list):
+        return jsonify({'error': 'Invalid input'}), 400
+    
+    # Get current max position
+    last_song = author_songs_collection.find_one(sort=[('position', -1)])
+    next_position = (last_song['position'] + 1) if last_song else 0
+    
+    # Bulk insert songs
+    songs_to_insert = []
+    for name in song_names:
+        if name and name.strip():
+            songs_to_insert.append({
+                'name': name.strip(),
+                'position': next_position,
+                'created_at': datetime.utcnow()
+            })
+            next_position += 1
+    
+    if songs_to_insert:
+        author_songs_collection.insert_many(songs_to_insert)
+    
+    return jsonify({'success': True, 'added': len(songs_to_insert)})
+
+@app.route('/api/authors_choice_music/<song_id>', methods=['DELETE'])
+def delete_author_song(song_id):
+    if current_user() != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    if author_songs_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    from bson.objectid import ObjectId
+    try:
+        author_songs_collection.delete_one({'_id': ObjectId(song_id)})
+        return jsonify({'success': True})
+    except:
+        return jsonify({'error': 'Invalid song ID'}), 400
+
+@app.route('/api/authors_choice_music/<song_id>', methods=['PATCH'])
+def update_author_song(song_id):
+    if current_user() != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    if author_songs_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    from bson.objectid import ObjectId
+    data = request.get_json()
+    
+    update_fields = {}
+    if 'name' in data:
+        update_fields['name'] = data['name']
+    if 'position' in data:
+        update_fields['position'] = data['position']
+    
+    if not update_fields:
+        return jsonify({'error': 'No fields to update'}), 400
+    
+    try:
+        author_songs_collection.update_one(
+            {'_id': ObjectId(song_id)},
+            {'$set': update_fields}
+        )
+        return jsonify({'success': True})
+    except:
+        return jsonify({'error': 'Invalid song ID'}), 400
+
+@app.route('/authors_choice_music/manage')
+def manage_author_songs():
+    if 'username' not in session or session['username'] != 'abhinav':
+        return redirect(url_for('authors_choice_music'))
+    
+    songs = []
+    if author_songs_collection is not None:
+        songs = list(author_songs_collection.find().sort('position', 1))
+    
+    return render_template('authors_choice_music_manage.html', username='abhinav', songs=songs)
+
+@app.route('/api/youtube_search')
+def youtube_search():
+    query = request.args.get('q', '')
+    if not query:
+        return jsonify({'error': 'No query'}), 400
+    
+    # Try multiple API keys
+    api_keys = [
+        os.getenv("YOUTUBE_API_KEY_1", ""),
+        os.getenv("YOUTUBE_API_KEY_2", ""),
+        os.getenv("YOUTUBE_API_KEY_3", ""),
+        os.getenv("YOUTUBE_API_KEY_4", ""),
+        os.getenv("YOUTUBE_API_KEY_5", "")
+    ]
+    
+    for api_key in api_keys:
+        if not api_key:
+            continue
+        
+        try:
+            url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={query}&type=video&videoCategoryId=10&maxResults=1&key={api_key}"
+            response = http_requests.get(url, timeout=5)
+            data = response.json()
+            
+            if 'items' in data and len(data['items']) > 0:
+                video_id = data['items'][0]['id']['videoId']
+                return jsonify({'video_id': video_id})
+        except:
+            continue
+    
+    # Fallback: return a generic search video ID (won't work but won't break)
+    return jsonify({'video_id': None, 'query': query})
+
 # ===== Custom Error Handler =====
 @app.errorhandler(404)
 def not_found_error(error):

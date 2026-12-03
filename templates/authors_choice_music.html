@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon" />
+  <title>Author's Choice - Music</title>
+  <style>
+    :root {
+      --primary: #e50914;
+      --bg: #0a0a0a;
+      --card-bg: #141414;
+      --border: rgba(255,255,255,0.08);
+      --text: #fff;
+      --muted: #aaa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+    
+    /* Full screen immersive player */
+    .player-container {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+    }
+    
+    .player-blur-bg {
+      position: absolute;
+      inset: -50px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(25px);
+      opacity: 0.3;
+      z-index: 0;
+    }
+    
+    .player-content {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 1rem;
+    }
+    
+    .player-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 1rem;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      margin-bottom: 1rem;
+    }
+    
+    .player-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    
+    .player-btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.3s;
+    }
+    
+    .player-btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    
+    .video-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    
+    #player {
+      width: 100%;
+      height: 100%;
+      max-width: 1920px;
+      max-height: 1080px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    }
+    
+    .controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.5rem;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(15px);
+      border-radius: 16px;
+      margin-top: 1rem;
+    }
+    
+    .control-btn {
+      background: rgba(255,255,255,0.1);
+      border: none;
+      color: #fff;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.2rem;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .control-btn:hover {
+      background: var(--primary);
+      transform: scale(1.1);
+    }
+    
+    .control-btn.play {
+      width: 64px;
+      height: 64px;
+      font-size: 1.5rem;
+      background: var(--primary);
+    }
+    
+    .playlist-toggle {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--primary);
+      border: none;
+      color: #fff;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.3rem;
+      box-shadow: 0 4px 20px rgba(229,9,20,0.5);
+      transition: transform 0.3s;
+      z-index: 100;
+    }
+    
+    .playlist-toggle:hover {
+      transform: scale(1.1);
+    }
+    
+    .playlist-panel {
+      position: fixed;
+      right: -400px;
+      top: 0;
+      bottom: 0;
+      width: 400px;
+      background: rgba(10,10,10,0.98);
+      backdrop-filter: blur(20px);
+      border-left: 1px solid var(--border);
+      transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 101;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -10px 0 40px rgba(0,0,0,0.8);
+    }
+    
+    .playlist-panel.open {
+      right: 0;
+    }
+    
+    .playlist-header {
+      padding: 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .playlist-header h3 {
+      font-size: 1.2rem;
+    }
+    
+    .playlist-songs {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+    }
+    
+    .song-item {
+      padding: 1rem;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px;
+      margin-bottom: 0.5rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      border: 1px solid transparent;
+    }
+    
+    .song-item:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: var(--primary);
+    }
+    
+    .song-item.active {
+      background: rgba(229,9,20,0.15);
+      border-color: var(--primary);
+    }
+    
+    .song-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+    
+    .song-index {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    
+    {% if username == 'abhinav' %}
+    .admin-controls {
+      padding: 1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 0.5rem;
+    }
+    {% endif %}
+    
+    @media (max-width: 768px) {
+      .playlist-panel {
+        width: 100%;
+        right: -100%;
+      }
+      
+      #player {
+        border-radius: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="player-container">
+    <div class="player-blur-bg" id="blur-bg"></div>
+    
+    <div class="player-content">
+      <div class="player-header">
+        <div>
+          <div class="player-title" id="current-title">Select a song</div>
+          <div style="font-size:0.85rem;color:var(--muted);margin-top:0.3rem;">
+            Author's Music Collection
+            <span style="opacity:0.6;margin-left:1rem;font-size:0.8rem;">
+              ⌨ Space: Play/Pause • Arrow Keys: Prev/Next • L: Playlist
+            </span>
+          </div>
+        </div>
+        <button class="player-btn" onclick="window.location.href='/authors_choice'">← Back</button>
+      </div>
+      
+      <div class="video-wrapper">
+        <div id="player"></div>
+      </div>
+      
+      <div class="controls">
+        <button class="control-btn" onclick="prevSong()" title="Previous">⏮</button>
+        <button class="control-btn play" onclick="togglePlay()" id="play-btn" title="Play/Pause">▶</button>
+        <button class="control-btn" onclick="nextSong()" title="Next">⏭</button>
+      </div>
+    </div>
+  </div>
+  
+  <button class="playlist-toggle" onclick="togglePlaylist()">📜</button>
+  
+  <div class="playlist-panel" id="playlist-panel">
+    <div class="playlist-header">
+      <h3>Playlist ({{ songs|length }})</h3>
+      <button style="background:none;border:none;color:#fff;font-size:1.5rem;cursor:pointer;" onclick="togglePlaylist()">×</button>
+    </div>
+    
+    <div class="playlist-songs" id="playlist-songs">
+      {% if songs %}
+        {% for song in songs %}
+        <div class="song-item" data-index="{{ loop.index0 }}" onclick="playSongAt({{ loop.index0 }})">
+          <div class="song-name">{{ song.name }}</div>
+          <div class="song-index">#{{ loop.index }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="padding:2rem;text-align:center;color:var(--muted);">
+          <div style="font-size:3rem;margin-bottom:1rem;">🎵</div>
+          <p>No songs yet</p>
+          {% if username == 'abhinav' %}
+          <p style="margin-top:0.5rem;font-size:0.9rem;">Click "+ Add Songs" below to get started</p>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+    
+    {% if username == 'abhinav' %}
+    <div class="admin-controls">
+      <button class="player-btn" style="flex:1;" onclick="openAddModal()">+ Add Songs</button>
+      <button class="player-btn" onclick="openManageModal()">⚙ Manage</button>
+    </div>
+    {% endif %}
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    const ME = '{{ username }}';
+    const IS_ADMIN = ME === 'abhinav';
+    let songs = {{ songs | tojson }};
+    let currentIndex = 0;
+    let player;
+    let isPlaying = false;
+    
+    // YouTube IFrame API
+    function onYouTubeIframeAPIReady() {
+      if (songs.length > 0) {
+        loadSong(0);
+      } else {
+        document.getElementById('current-title').textContent = 'No songs in playlist';
+      }
+    }
+    
+    function loadSong(index) {
+      if (index < 0 || index >= songs.length) return;
+      currentIndex = index;
+      const song = songs[index];
+      
+      document.getElementById('current-title').textContent = song.name;
+      
+      // Update active state
+      document.querySelectorAll('.song-item').forEach((el, i) => {
+        el.classList.toggle('active', i === index);
+      });
+      
+      // Search YouTube and play
+      searchAndPlay(song.name);
+    }
+    
+    function searchAndPlay(query) {
+      // Use our backend API to search YouTube
+      fetch(`/api/youtube_search?q=${encodeURIComponent(query)}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.video_id) {
+            playVideo(data.video_id);
+          } else {
+            // Fallback: show message
+            document.getElementById('current-title').textContent = query + ' (Unable to load)';
+            console.error('Could not find video for:', query);
+          }
+        })
+        .catch(err => {
+          console.error('Search failed:', err);
+          document.getElementById('current-title').textContent = query + ' (Load failed)';
+        });
+    }
+    
+    function playVideo(videoId) {
+      if (player && player.loadVideoById) {
+        player.loadVideoById(videoId);
+      } else {
+        player = new YT.Player('player', {
+          height: '100%',
+          width: '100%',
+          videoId: videoId,
+          playerVars: {
+            autoplay: 1,
+            controls: 1,
+            modestbranding: 1,
+            rel: 0
+          },
+          events: {
+            onStateChange: onPlayerStateChange
+          }
+        });
+      }
+      isPlaying = true;
+      document.getElementById('play-btn').textContent = '⏸';
+      
+      // Update blur background
+      updateBlurBackground(videoId);
+    }
+    
+    function updateBlurBackground(videoId) {
+      const blurBg = document.getElementById('blur-bg');
+      blurBg.style.backgroundImage = `url(https://img.youtube.com/vi/${videoId}/maxresdefault.jpg)`;
+    }
+    
+    function onPlayerStateChange(event) {
+      if (event.data === YT.PlayerState.ENDED) {
+        nextSong();
+      } else if (event.data === YT.PlayerState.PLAYING) {
+        isPlaying = true;
+        document.getElementById('play-btn').textContent = '⏸';
+      } else if (event.data === YT.PlayerState.PAUSED) {
+        isPlaying = false;
+        document.getElementById('play-btn').textContent = '▶';
+      }
+    }
+    
+    function togglePlay() {
+      if (!player) return;
+      if (isPlaying) {
+        player.pauseVideo();
+      } else {
+        player.playVideo();
+      }
+    }
+    
+    function nextSong() {
+      loadSong((currentIndex + 1) % songs.length);
+    }
+    
+    function prevSong() {
+      loadSong((currentIndex - 1 + songs.length) % songs.length);
+    }
+    
+    function playSongAt(index) {
+      loadSong(index);
+      if (window.innerWidth <= 768) {
+        togglePlaylist();
+      }
+    }
+    
+    function togglePlaylist() {
+      document.getElementById('playlist-panel').classList.toggle('open');
+    }
+    
+    // Admin functions
+    {% if username == 'abhinav' %}
+    function openAddModal() {
+      const names = prompt('Enter song names (one per line):\n\nExample:\nShape of You - Ed Sheeran\nBlinding Lights - The Weeknd\nLevitating - Dua Lipa');
+      if (!names) return;
+      
+      const songList = names.split('\n').map(s => s.trim()).filter(Boolean);
+      if (songList.length === 0) return;
+      
+      fetch('/api/authors_choice_music', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({songs: songList})
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) { alert(d.error); return; }
+          alert(`Added ${d.added} songs!`);
+          location.reload();
+        });
+    }
+    
+    function openManageModal() {
+      window.location.href = '/authors_choice_music/manage';
+    }
+    {% endif %}
+    
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      // Don't trigger if user is typing in an input
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      
+      switch(e.key) {
+        case ' ':
+        case 'k':
+          e.preventDefault();
+          togglePlay();
+          break;
+        case 'ArrowRight':
+        case 'n':
+          e.preventDefault();
+          nextSong();
+          break;
+        case 'ArrowLeft':
+        case 'p':
+          e.preventDefault();
+          prevSong();
+          break;
+        case 'l':
+          e.preventDefault();
+          togglePlaylist();
+          break;
+      }
+    });
+  </script>
+</body>
+</html>

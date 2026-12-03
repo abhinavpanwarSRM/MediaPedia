@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon" />
+  <title>Manage Music - Author's Choice</title>
+  <style>
+    :root {
+      --primary: #e50914;
+      --bg: #0a0a0a;
+      --card-bg: #141414;
+      --border: rgba(255,255,255,0.08);
+      --text: #fff;
+      --muted: #aaa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { 
+      background: var(--bg); 
+      color: var(--text); 
+      font-family: 'Segoe UI', sans-serif; 
+      padding: 2rem;
+    }
+    
+    .header {
+      max-width: 900px;
+      margin: 0 auto 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    
+    .btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.3s;
+      text-decoration: none;
+      display: inline-block;
+    }
+    
+    .btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    
+    .btn-primary:hover {
+      background: #c20812;
+    }
+    
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    
+    .song-list {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    
+    .song-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1rem;
+      background: rgba(255,255,255,0.03);
+      border-radius: 8px;
+      margin-bottom: 0.75rem;
+      border: 1px solid var(--border);
+    }
+    
+    .drag-handle {
+      cursor: grab;
+      font-size: 1.5rem;
+      color: var(--muted);
+      user-select: none;
+    }
+    
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+    
+    .song-position {
+      font-weight: 700;
+      font-size: 1.1rem;
+      min-width: 40px;
+      color: var(--muted);
+    }
+    
+    .song-name-input {
+      flex: 1;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    
+    .song-name-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: rgba(255,255,255,0.08);
+    }
+    
+    .song-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    
+    .icon-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    
+    .icon-btn:hover {
+      background: rgba(255,255,255,0.1);
+    }
+    
+    .icon-btn.delete:hover {
+      background: rgba(229,9,20,0.2);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+      color: var(--muted);
+    }
+    
+    .empty-state svg {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+    }
+    
+    @media (max-width: 768px) {
+      body {
+        padding: 1rem;
+      }
+      
+      .header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+      }
+      
+      .song-row {
+        flex-wrap: wrap;
+      }
+      
+      .song-name-input {
+        flex-basis: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🎵 Manage Music Collection</h1>
+    <a href="/authors_choice_music" class="btn">← Back to Player</a>
+  </div>
+  
+  <div class="container">
+    <div class="song-list">
+      {% if songs %}
+        <div id="songs-container">
+          {% for song in songs %}
+          <div class="song-row" data-id="{{ song._id }}">
+            <div class="drag-handle">⋮⋮</div>
+            <div class="song-position">#{{ loop.index }}</div>
+            <input 
+              type="text" 
+              class="song-name-input" 
+              value="{{ song.name }}" 
+              data-original="{{ song.name }}"
+              onchange="updateSong('{{ song._id }}', this.value)"
+            />
+            <div class="song-actions">
+              <button class="icon-btn" onclick="moveSong('{{ song._id }}', 'up')" title="Move Up">↑</button>
+              <button class="icon-btn" onclick="moveSong('{{ song._id }}', 'down')" title="Move Down">↓</button>
+              <button class="icon-btn delete" onclick="deleteSong('{{ song._id }}')" title="Delete">🗑</button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <div>🎵</div>
+          <p>No songs yet. Add some from the player page!</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    let songs = {{ songs | tojson }};
+    
+    function updateSong(id, newName) {
+      if (!newName.trim()) {
+        alert('Song name cannot be empty');
+        location.reload();
+        return;
+      }
+      
+      fetch(`/api/authors_choice_music/${id}`, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: newName})
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) {
+            alert(d.error);
+            location.reload();
+          }
+        });
+    }
+    
+    function deleteSong(id) {
+      if (!confirm('Delete this song?')) return;
+      
+      fetch(`/api/authors_choice_music/${id}`, {
+        method: 'DELETE'
+      })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) {
+            alert(d.error);
+          } else {
+            location.reload();
+          }
+        });
+    }
+    
+    function moveSong(id, direction) {
+      const container = document.getElementById('songs-container');
+      const rows = Array.from(container.children);
+      const currentRow = rows.find(r => r.dataset.id === id);
+      const currentIndex = rows.indexOf(currentRow);
+      
+      if (direction === 'up' && currentIndex > 0) {
+        container.insertBefore(currentRow, rows[currentIndex - 1]);
+      } else if (direction === 'down' && currentIndex < rows.length - 1) {
+        container.insertBefore(rows[currentIndex + 1], currentRow);
+      }
+      
+      // Update positions
+      updatePositions();
+    }
+    
+    function updatePositions() {
+      const rows = Array.from(document.querySelectorAll('.song-row'));
+      
+      rows.forEach((row, index) => {
+        const id = row.dataset.id;
+        const positionEl = row.querySelector('.song-position');
+        positionEl.textContent = `#${index + 1}`;
+        
+        // Send position update to server
+        fetch(`/api/authors_choice_music/${id}`, {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({position: index})
+        });
+      });
+    }
+    
+    // Drag and drop support
+    let draggedElement = null;
+    
+    document.addEventListener('DOMContentLoaded', () => {
+      const container = document.getElementById('songs-container');
+      if (!container) return;
+      
+      const rows = container.querySelectorAll('.song-row');
+      
+      rows.forEach(row => {
+        const handle = row.querySelector('.drag-handle');
+        
+        handle.addEventListener('mousedown', () => {
+          row.draggable = true;
+        });
+        
+        row.addEventListener('dragstart', (e) => {
+          draggedElement = row;
+          row.style.opacity = '0.5';
+        });
+        
+        row.addEventListener('dragend', () => {
+          row.draggable = false;
+          row.style.opacity = '1';
+          updatePositions();
+        });
+        
+        row.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+        
+        row.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (draggedElement !== row) {
+            const allRows = Array.from(container.children);
+            const draggedIndex = allRows.indexOf(draggedElement);
+            const targetIndex = allRows.indexOf(row);
+            
+            if (draggedIndex < targetIndex) {
+              container.insertBefore(draggedElement, row.nextSibling);
+            } else {
+              container.insertBefore(draggedElement, row);
+            }
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
