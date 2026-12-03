@@ -1231,23 +1231,33 @@ def youtube_search():
         os.getenv("YOUTUBE_API_KEY_5", "")
     ]
     
+    # Enhance query for better results
+    enhanced_queries = [
+        query,  # Original query
+        f"{query} official audio",  # Try with "official audio"
+        f"{query} song",  # Try with "song"
+        f"{query} music video",  # Try with "music video"
+    ]
+    
     for api_key in api_keys:
         if not api_key:
             continue
         
-        try:
-            url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={query}&type=video&videoCategoryId=10&maxResults=1&key={api_key}"
-            response = http_requests.get(url, timeout=5)
-            data = response.json()
-            
-            if 'items' in data and len(data['items']) > 0:
-                video_id = data['items'][0]['id']['videoId']
-                return jsonify({'video_id': video_id})
-        except:
-            continue
+        for search_query in enhanced_queries:
+            try:
+                url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={search_query}&type=video&videoCategoryId=10&maxResults=1&key={api_key}"
+                response = http_requests.get(url, timeout=5)
+                data = response.json()
+                
+                if 'items' in data and len(data['items']) > 0:
+                    video_id = data['items'][0]['id']['videoId']
+                    return jsonify({'video_id': video_id, 'query_used': search_query})
+            except Exception as e:
+                log.warning(f"YouTube search failed for '{search_query}': {e}")
+                continue
     
-    # Fallback: return a generic search video ID (won't work but won't break)
-    return jsonify({'video_id': None, 'query': query})
+    # If all attempts fail, return null but with the query so frontend can handle it
+    return jsonify({'video_id': None, 'query': query, 'error': 'No results found'})
 
 # ===== Custom Error Handler =====
 @app.errorhandler(404)

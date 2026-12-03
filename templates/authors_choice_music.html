@@ -4,18 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon" />
-  <title>Author's Choice - Music</title>
+  <title>Author's Music Collection</title>
   <style>
     :root {
       --primary: #e50914;
-      --bg: #0a0a0a;
-      --card-bg: #141414;
-      --border: rgba(255,255,255,0.08);
-      --text: #fff;
-      --muted: #aaa;
+      --bg: #000000;
+      --text: #ffffff;
+      --muted: #b3b3b3;
+      --border: rgba(255,255,255,0.1);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+    
+    * { 
+      box-sizing: border-box; 
+      margin: 0; 
+      padding: 0; 
+    }
+    
+    body { 
+      background: var(--bg); 
+      color: var(--text); 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden; 
+      height: 100vh;
+    }
     
     /* Full screen immersive player */
     .player-container {
@@ -26,14 +37,24 @@
       background: #000;
     }
     
+    /* Enhanced blur background with gradient overlay */
     .player-blur-bg {
       position: absolute;
-      inset: -50px;
+      inset: -20%;
       background-size: cover;
       background-position: center;
-      filter: blur(25px);
-      opacity: 0.3;
+      filter: blur(130px) brightness(0.4);
+      transform: scale(1.2);
+      opacity: 0.6;
       z-index: 0;
+      transition: background-image 0.8s ease-in-out;
+    }
+    
+    .player-blur-bg::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.7) 70%, rgba(0,0,0,0.9) 100%);
     }
     
     .player-content {
@@ -42,38 +63,52 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      padding: 1rem;
+      padding: 2rem;
+      max-width: 1800px;
+      margin: 0 auto;
+      width: 100%;
     }
     
     .player-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 0.5rem 1rem;
-      background: rgba(0,0,0,0.6);
-      backdrop-filter: blur(10px);
-      border-radius: 12px;
-      margin-bottom: 1rem;
+      padding: 1rem 0;
+      margin-bottom: 2rem;
     }
     
     .player-title {
-      font-size: 1.2rem;
-      font-weight: 700;
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.5);
     }
     
-    .player-btn {
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.2);
+    .player-subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+      font-weight: 400;
+    }
+    
+    .back-btn {
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
       color: #fff;
-      padding: 0.5rem 1rem;
-      border-radius: 8px;
+      padding: 0.7rem 1.5rem;
+      border-radius: 50px;
       cursor: pointer;
       font-size: 0.9rem;
-      transition: all 0.3s;
+      transition: all 0.3s ease;
+      text-decoration: none;
+      font-weight: 500;
     }
     
-    .player-btn:hover {
-      background: rgba(255,255,255,0.2);
+    .back-btn:hover {
+      background: rgba(255,255,255,0.15);
+      border-color: rgba(255,255,255,0.2);
+      transform: translateY(-1px);
     }
     
     .video-wrapper {
@@ -82,92 +117,102 @@
       align-items: center;
       justify-content: center;
       position: relative;
+      margin-bottom: 2rem;
     }
     
     #player {
       width: 100%;
       height: 100%;
-      max-width: 1920px;
-      max-height: 1080px;
-      border-radius: 16px;
+      max-width: 1600px;
+      max-height: 900px;
+      border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      box-shadow: 0 30px 90px rgba(0,0,0,0.9);
     }
     
     .controls {
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 1rem;
-      padding: 1.5rem;
-      background: rgba(0,0,0,0.8);
-      backdrop-filter: blur(15px);
-      border-radius: 16px;
-      margin-top: 1rem;
+      gap: 1.5rem;
+      padding: 1.5rem 0;
     }
     
     .control-btn {
-      background: rgba(255,255,255,0.1);
-      border: none;
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
       color: #fff;
-      width: 48px;
-      height: 48px;
+      width: 52px;
+      height: 52px;
       border-radius: 50%;
       cursor: pointer;
       font-size: 1.2rem;
-      transition: all 0.3s;
+      transition: all 0.3s ease;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-weight: 300;
     }
     
     .control-btn:hover {
-      background: var(--primary);
+      background: rgba(255,255,255,0.15);
+      border-color: rgba(255,255,255,0.2);
       transform: scale(1.1);
     }
     
     .control-btn.play {
-      width: 64px;
-      height: 64px;
-      font-size: 1.5rem;
+      width: 68px;
+      height: 68px;
+      font-size: 1.6rem;
+      background: rgba(229,9,20,0.9);
+      border-color: var(--primary);
+      backdrop-filter: blur(10px);
+    }
+    
+    .control-btn.play:hover {
       background: var(--primary);
+      transform: scale(1.15);
     }
     
     .playlist-toggle {
       position: fixed;
-      bottom: 2rem;
-      right: 2rem;
-      background: var(--primary);
-      border: none;
+      bottom: 2.5rem;
+      right: 2.5rem;
+      background: rgba(229,9,20,0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
       color: #fff;
-      width: 56px;
-      height: 56px;
+      width: 60px;
+      height: 60px;
       border-radius: 50%;
       cursor: pointer;
-      font-size: 1.3rem;
-      box-shadow: 0 4px 20px rgba(229,9,20,0.5);
-      transition: transform 0.3s;
+      font-size: 1.1rem;
+      box-shadow: 0 8px 32px rgba(229,9,20,0.4);
+      transition: all 0.3s ease;
       z-index: 100;
+      font-weight: 300;
     }
     
     .playlist-toggle:hover {
       transform: scale(1.1);
+      box-shadow: 0 12px 48px rgba(229,9,20,0.6);
     }
     
     .playlist-panel {
       position: fixed;
-      right: -400px;
+      right: -450px;
       top: 0;
       bottom: 0;
-      width: 400px;
-      background: rgba(10,10,10,0.98);
-      backdrop-filter: blur(20px);
-      border-left: 1px solid var(--border);
+      width: 450px;
+      background: rgba(0,0,0,0.95);
+      backdrop-filter: blur(40px);
+      border-left: 1px solid rgba(255,255,255,0.08);
       transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       z-index: 101;
       display: flex;
       flex-direction: column;
-      box-shadow: -10px 0 40px rgba(0,0,0,0.8);
+      box-shadow: -20px 0 60px rgba(0,0,0,0.9);
     }
     
     .playlist-panel.open {
@@ -175,15 +220,37 @@
     }
     
     .playlist-header {
-      padding: 1.5rem;
-      border-bottom: 1px solid var(--border);
+      padding: 2rem;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
     
     .playlist-header h3 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      letter-spacing: -0.5px;
+    }
+    
+    .close-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      cursor: pointer;
       font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      font-weight: 300;
+    }
+    
+    .close-btn:hover {
+      background: rgba(255,255,255,0.1);
     }
     
     .playlist-songs {
@@ -192,35 +259,54 @@
       padding: 1rem;
     }
     
-    .song-item {
-      padding: 1rem;
+    .playlist-songs::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    .playlist-songs::-webkit-scrollbar-track {
       background: rgba(255,255,255,0.03);
-      border-radius: 8px;
-      margin-bottom: 0.5rem;
+    }
+    
+    .playlist-songs::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.15);
+      border-radius: 4px;
+    }
+    
+    .playlist-songs::-webkit-scrollbar-thumb:hover {
+      background: rgba(255,255,255,0.25);
+    }
+    
+    .song-item {
+      padding: 1.2rem;
+      background: rgba(255,255,255,0.03);
+      border-radius: 10px;
+      margin-bottom: 0.6rem;
       cursor: pointer;
-      transition: all 0.3s;
+      transition: all 0.3s ease;
       border: 1px solid transparent;
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 1rem;
     }
     
     .song-item:hover {
       background: rgba(255,255,255,0.08);
-      border-color: var(--primary);
+      border-color: rgba(229,9,20,0.3);
+      transform: translateX(4px);
     }
     
     .song-item.active {
       background: rgba(229,9,20,0.15);
-      border-color: var(--primary);
+      border-color: rgba(229,9,20,0.6);
     }
     
     .drag-handle {
       cursor: grab;
       color: var(--muted);
-      font-size: 1.2rem;
+      font-size: 1.1rem;
       display: none;
       user-select: none;
+      opacity: 0.5;
     }
     
     .drag-handle:active {
@@ -238,21 +324,22 @@
     
     .song-name {
       font-size: 0.95rem;
-      font-weight: 600;
+      font-weight: 500;
       margin-bottom: 0.3rem;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      letter-spacing: -0.2px;
     }
     
     .song-name-input {
       width: 100%;
       background: rgba(255,255,255,0.08);
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255,255,255,0.1);
       color: var(--text);
-      padding: 0.5rem;
-      border-radius: 4px;
-      font-size: 0.95rem;
+      padding: 0.6rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
       font-family: inherit;
       display: none;
     }
@@ -260,6 +347,7 @@
     .song-name-input:focus {
       outline: none;
       border-color: var(--primary);
+      background: rgba(255,255,255,0.1);
     }
     
     .song-item.edit-mode .song-name {
@@ -273,11 +361,12 @@
     .song-index {
       font-size: 0.75rem;
       color: var(--muted);
+      font-weight: 400;
     }
     
     .song-actions {
       display: none;
-      gap: 0.25rem;
+      gap: 0.4rem;
     }
     
     .song-item.edit-mode .song-actions {
@@ -286,21 +375,23 @@
     
     .icon-btn {
       background: rgba(255,255,255,0.05);
-      border: 1px solid var(--border);
-      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
       width: 32px;
       height: 32px;
-      border-radius: 4px;
+      border-radius: 6px;
       cursor: pointer;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       display: flex;
       align-items: center;
       justify-content: center;
       transition: all 0.2s;
+      font-weight: 400;
     }
     
     .icon-btn:hover {
       background: rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.2);
     }
     
     .icon-btn.delete:hover {
@@ -311,26 +402,45 @@
     
     {% if username == 'abhinav' %}
     .admin-controls {
-      padding: 1rem;
-      border-top: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+      border-top: 1px solid rgba(255,255,255,0.08);
       display: flex;
       flex-direction: column;
-      gap: 0.5rem;
+      gap: 0.8rem;
     }
     
     .admin-btn-row {
       display: flex;
-      gap: 0.5rem;
+      gap: 0.6rem;
+    }
+    
+    .admin-btn {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
+      padding: 0.8rem 1.2rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.3s;
+      font-weight: 500;
+      flex: 1;
+    }
+    
+    .admin-btn:hover {
+      background: rgba(255,255,255,0.1);
+      border-color: rgba(255,255,255,0.2);
     }
     
     .edit-mode-label {
       font-size: 0.85rem;
       color: var(--muted);
       text-align: center;
-      padding: 0.5rem;
+      padding: 0.8rem;
       background: rgba(229,9,20,0.1);
-      border-radius: 6px;
+      border-radius: 8px;
       display: none;
+      font-weight: 400;
     }
     
     .edit-mode-label.active {
@@ -338,14 +448,38 @@
     }
     {% endif %}
     
+    .empty-state {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: var(--muted);
+    }
+    
+    .empty-state-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+      opacity: 0.3;
+    }
+    
     @media (max-width: 768px) {
+      .player-content {
+        padding: 1rem;
+      }
+      
       .playlist-panel {
         width: 100%;
         right: -100%;
       }
       
       #player {
-        border-radius: 0;
+        border-radius: 8px;
+      }
+      
+      .player-header {
+        margin-bottom: 1rem;
+      }
+      
+      .player-title {
+        font-size: 1.2rem;
       }
     }
   </style>
@@ -358,14 +492,9 @@
       <div class="player-header">
         <div>
           <div class="player-title" id="current-title">Select a song</div>
-          <div style="font-size:0.85rem;color:var(--muted);margin-top:0.3rem;">
-            Author's Music Collection
-            <span style="opacity:0.6;margin-left:1rem;font-size:0.8rem;">
-              ⌨ Space: Play/Pause • Arrow Keys: Prev/Next • L: Playlist
-            </span>
-          </div>
+          <div class="player-subtitle">Author's Music Collection</div>
         </div>
-        <button class="player-btn" onclick="window.location.href='/authors_choice'">← Back</button>
+        <a href="/authors_choice" class="back-btn">Back</a>
       </div>
       
       <div class="video-wrapper">
@@ -373,45 +502,45 @@
       </div>
       
       <div class="controls">
-        <button class="control-btn" onclick="prevSong()" title="Previous">⏮</button>
-        <button class="control-btn play" onclick="togglePlay()" id="play-btn" title="Play/Pause">▶</button>
-        <button class="control-btn" onclick="nextSong()" title="Next">⏭</button>
+        <button class="control-btn" onclick="prevSong()" title="Previous" aria-label="Previous song">‹</button>
+        <button class="control-btn play" onclick="togglePlay()" id="play-btn" title="Play/Pause" aria-label="Play or pause">▶</button>
+        <button class="control-btn" onclick="nextSong()" title="Next" aria-label="Next song">›</button>
       </div>
     </div>
   </div>
   
-  <button class="playlist-toggle" onclick="togglePlaylist()">📜</button>
+  <button class="playlist-toggle" onclick="togglePlaylist()" aria-label="Toggle playlist">≡</button>
   
   <div class="playlist-panel" id="playlist-panel">
     <div class="playlist-header">
       <h3>Playlist ({{ songs|length }})</h3>
-      <button style="background:none;border:none;color:#fff;font-size:1.5rem;cursor:pointer;" onclick="togglePlaylist()">×</button>
+      <button class="close-btn" onclick="togglePlaylist()" aria-label="Close playlist">×</button>
     </div>
     
     <div class="playlist-songs" id="playlist-songs">
       {% if songs %}
         {% for song in songs %}
         <div class="song-item" data-index="{{ loop.index0 }}" data-id="{{ song._id }}" onclick="playSongAt({{ loop.index0 }})">
-          <div class="drag-handle">⋮⋮</div>
+          <div class="drag-handle">⋮</div>
           <div class="song-content">
             <div class="song-name">{{ song.name }}</div>
             <input type="text" class="song-name-input" value="{{ song.name }}" data-original="{{ song.name }}" />
-            <div class="song-index">#{{ loop.index }}</div>
+            <div class="song-index">Track {{ loop.index }}</div>
           </div>
           <div class="song-actions">
-            <button class="icon-btn" onclick="event.stopPropagation(); moveSong('{{ song._id }}', 'up')" title="Move Up">↑</button>
-            <button class="icon-btn" onclick="event.stopPropagation(); moveSong('{{ song._id }}', 'down')" title="Move Down">↓</button>
-            <button class="icon-btn" onclick="event.stopPropagation(); saveSongEdit('{{ song._id }}')" title="Save">✓</button>
-            <button class="icon-btn delete" onclick="event.stopPropagation(); deleteSong('{{ song._id }}')" title="Delete">🗑</button>
+            <button class="icon-btn" onclick="event.stopPropagation(); moveSong('{{ song._id }}', 'up')" title="Move Up" aria-label="Move up">↑</button>
+            <button class="icon-btn" onclick="event.stopPropagation(); moveSong('{{ song._id }}', 'down')" title="Move Down" aria-label="Move down">↓</button>
+            <button class="icon-btn" onclick="event.stopPropagation(); saveSongEdit('{{ song._id }}')" title="Save" aria-label="Save changes">✓</button>
+            <button class="icon-btn delete" onclick="event.stopPropagation(); deleteSong('{{ song._id }}')" title="Delete" aria-label="Delete song">×</button>
           </div>
         </div>
         {% endfor %}
       {% else %}
-        <div style="padding:2rem;text-align:center;color:var(--muted);">
-          <div style="font-size:3rem;margin-bottom:1rem;">🎵</div>
+        <div class="empty-state">
+          <div class="empty-state-icon">♪</div>
           <p>No songs yet</p>
           {% if username == 'abhinav' %}
-          <p style="margin-top:0.5rem;font-size:0.9rem;">Click "+ Add Songs" below to get started</p>
+          <p style="margin-top:0.5rem;font-size:0.9rem;">Add songs to get started</p>
           {% endif %}
         </div>
       {% endif %}
@@ -420,11 +549,11 @@
     {% if username == 'abhinav' %}
     <div class="admin-controls">
       <div class="edit-mode-label" id="edit-mode-label">
-        🎵 Edit Mode: Drag to reorder, click name to edit, or delete songs
+        Edit Mode: Drag to reorder, edit names, or remove songs
       </div>
       <div class="admin-btn-row">
-        <button class="player-btn" style="flex:1;" onclick="openAddModal()">+ Add Songs</button>
-        <button class="player-btn" onclick="toggleEditMode()" id="edit-mode-btn">✏️ Edit</button>
+        <button class="admin-btn" onclick="openAddModal()">Add Songs</button>
+        <button class="admin-btn" onclick="toggleEditMode()" id="edit-mode-btn">Edit</button>
       </div>
     </div>
     {% endif %}
@@ -472,14 +601,20 @@
           if (data.video_id) {
             playVideo(data.video_id);
           } else {
-            // Fallback: show message
-            document.getElementById('current-title').textContent = query + ' (Unable to load)';
+            // Fallback: auto-skip to next song after 3 seconds
+            document.getElementById('current-title').textContent = query + ' (Not found, skipping...)';
             console.error('Could not find video for:', query);
+            setTimeout(() => {
+              nextSong();
+            }, 3000);
           }
         })
         .catch(err => {
           console.error('Search failed:', err);
-          document.getElementById('current-title').textContent = query + ' (Load failed)';
+          document.getElementById('current-title').textContent = query + ' (Error, skipping...)';
+          setTimeout(() => {
+            nextSong();
+          }, 3000);
         });
     }
     
@@ -565,15 +700,15 @@
       const items = document.querySelectorAll('.song-item');
       
       if (editMode) {
-        btn.textContent = '✓ Done';
-        btn.style.background = 'var(--primary)';
+        btn.textContent = 'Done';
+        btn.style.background = 'rgba(229,9,20,0.9)';
         label.classList.add('active');
         items.forEach(item => {
           item.classList.add('edit-mode');
           item.onclick = null; // Disable play on click in edit mode
         });
       } else {
-        btn.textContent = '✏️ Edit';
+        btn.textContent = 'Edit';
         btn.style.background = '';
         label.classList.remove('active');
         items.forEach((item, index) => {
