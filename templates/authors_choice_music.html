@@ -921,36 +921,73 @@
     }
     
     function searchAndPlay(query) {
+      console.log('Searching for:', query);
+      
       // Try backend API first for video ID
       fetch(`/api/youtube_search?q=${encodeURIComponent(query)}`)
         .then(r => r.json())
         .then(data => {
+          console.log('Backend response:', data);
+          
           if (data.video_id) {
             playVideo(data.video_id);
           } else {
-            // If backend fails, try searching with a simplified query
+            // If backend fails, try with simplified query
             const simplifiedQuery = simplifyQuery(query);
+            console.log('Trying simplified query:', simplifiedQuery);
+            
             if (simplifiedQuery !== query) {
-              // Try again with simplified query
               fetch(`/api/youtube_search?q=${encodeURIComponent(simplifiedQuery)}`)
                 .then(r => r.json())
                 .then(data => {
+                  console.log('Simplified query response:', data);
                   if (data.video_id) {
                     playVideo(data.video_id);
                   } else {
-                    handleNoVideo(query);
+                    // Final fallback: use YouTube's direct embed with search
+                    playWithDirectEmbed(query);
                   }
                 })
-                .catch(() => handleNoVideo(query));
+                .catch(() => playWithDirectEmbed(query));
             } else {
-              handleNoVideo(query);
+              playWithDirectEmbed(query);
             }
           }
         })
         .catch(err => {
           console.error('Search failed:', err);
-          handleNoVideo(query);
+          playWithDirectEmbed(query);
         });
+    }
+    
+    function playWithDirectEmbed(query) {
+      console.log('Using direct embed for:', query);
+      
+      // Use YouTube's search URL directly embedded
+      // This creates a search results embed that auto-plays first result
+      const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query + ' official audio')}`;
+      
+      // Create iframe manually to bypass API
+      if (player && player.destroy) {
+        player.destroy();
+      }
+      
+      const playerDiv = document.getElementById('player');
+      playerDiv.innerHTML = `
+        <iframe 
+          width="100%" 
+          height="100%" 
+          src="https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(query)}&autoplay=1"
+          frameborder="0" 
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+          allowfullscreen
+          style="border-radius: 12px;">
+        </iframe>
+      `;
+      
+      isPlaying = true;
+      document.getElementById('play-btn').textContent = '⏸';
+      updateBlurBackgroundGeneric();
     }
     
     function simplifyQuery(query) {

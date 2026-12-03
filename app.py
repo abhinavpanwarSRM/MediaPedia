@@ -1231,43 +1231,63 @@ def youtube_search():
         os.getenv("YOUTUBE_API_KEY_5", "")
     ]
     
+    # Filter out empty keys
+    api_keys = [key for key in api_keys if key]
+    
+    if not api_keys:
+        log.error("No YouTube API keys configured")
+        return jsonify({'video_id': None, 'query': query, 'error': 'No API keys available'})
+    
     # Enhance query for better results
     enhanced_queries = [
-        f"{query} official audio",  # Try with "official audio" first
-        f"{query} official video",  # Then official video
-        query,  # Original query
-        f"{query} song",  # Try with "song"
-        f"{query} music",  # Try with "music"
+        f"{query} official audio",
+        f"{query} official video",
+        query,
+        f"{query} song",
+        f"{query} music",
     ]
     
+    last_error = None
+    attempts = 0
+    
     for api_key in api_keys:
-        if not api_key:
-            continue
-        
         for search_query in enhanced_queries:
+            attempts += 1
             try:
-                # Remove music category filter to get more results
                 url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={search_query}&type=video&maxResults=1&key={api_key}"
                 response = http_requests.get(url, timeout=5)
                 data = response.json()
                 
+                # Check for errors
+                if 'error' in data:
+                    error_reason = data['error'].get('errors', [{}])[0].get('reason', 'unknown')
+                    last_error = error_reason
+                    log.warning(f"YouTube API error for '{search_query}': {error_reason}")
+                    
+                    if error_reason == 'quotaExceeded':
+                        continue  # Try next API key
+                    elif error_reason in ['keyInvalid', 'forbidden']:
+                        break  # This key is bad, skip to next key
+                    continue
+                
                 if 'items' in data and len(data['items']) > 0:
                     video_id = data['items'][0]['id']['videoId']
-                    log.info(f"Found video for '{query}': {video_id} (using query: '{search_query}')")
+                    log.info(f"✓ Found video for '{query}': {video_id} (query: '{search_query}', attempt: {attempts})")
                     return jsonify({'video_id': video_id, 'query_used': search_query})
                     
-                # Check if we hit quota limit
-                if 'error' in data and data['error'].get('errors', [{}])[0].get('reason') == 'quotaExceeded':
-                    log.warning(f"Quota exceeded for API key")
-                    continue  # Try next API key
-                    
             except Exception as e:
-                log.warning(f"YouTube search failed for '{search_query}': {e}")
+                last_error = str(e)
+                log.warning(f"YouTube search exception for '{search_query}': {e}")
                 continue
     
-    # If all attempts fail, return null but with the query so frontend can handle it
-    log.error(f"Could not find video for query: '{query}'")
-    return jsonify({'video_id': None, 'query': query, 'error': 'No results found'})
+    # If all attempts fail
+    log.error(f"✗ Could not find video for '{query}' after {attempts} attempts. Last error: {last_error}")
+    return jsonify({
+        'video_id': None, 
+        'query': query, 
+        'error': last_error or 'No results found',
+        'attempts': attempts
+    })
 
 # ===== Custom Error Handler =====
 @app.errorhandler(404)
