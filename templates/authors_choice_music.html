@@ -178,6 +178,7 @@
       align-items: center;
       justify-content: center;
       font-weight: 300;
+      flex-shrink: 0; /* Prevent shrinking */
     }
     
     .control-btn:hover {
@@ -193,6 +194,9 @@
       background: rgba(255,255,255,0.15);
       border-color: rgba(255,255,255,0.3);
       backdrop-filter: blur(10px);
+      /* Vertically align with other buttons */
+      margin-top: 0;
+      margin-bottom: 0;
     }
     
     .control-btn.play:hover {
@@ -539,12 +543,16 @@
         width: 48px;
         height: 48px;
         font-size: 1.1rem;
+        flex-shrink: 0;
       }
       
       .control-btn.play {
         width: 60px;
         height: 60px;
         font-size: 1.4rem;
+        /* Ensure center alignment */
+        margin-top: 0;
+        margin-bottom: 0;
       }
       
       .playlist-toggle {
@@ -632,12 +640,15 @@
         width: 44px;
         height: 44px;
         font-size: 1rem;
+        flex-shrink: 0;
       }
       
       .control-btn.play {
         width: 56px;
         height: 56px;
         font-size: 1.3rem;
+        margin-top: 0;
+        margin-bottom: 0;
       }
       
       .playlist-toggle {
@@ -722,12 +733,15 @@
         width: 40px;
         height: 40px;
         font-size: 0.95rem;
+        flex-shrink: 0;
       }
       
       .control-btn.play {
         width: 52px;
         height: 52px;
         font-size: 1.2rem;
+        margin-top: 0;
+        margin-bottom: 0;
       }
       
       .song-item {
@@ -769,11 +783,14 @@
       .control-btn {
         width: 40px;
         height: 40px;
+        flex-shrink: 0;
       }
       
       .control-btn.play {
         width: 50px;
         height: 50px;
+        margin-top: 0;
+        margin-bottom: 0;
       }
     }
     
@@ -904,53 +921,62 @@
     }
     
     function searchAndPlay(query) {
-      // First, try using YouTube IFrame API with a direct search
-      // This bypasses our backend API and works without API keys
-      const searchQuery = encodeURIComponent(query + ' official audio');
-      
-      // Create or update player with search
-      if (player && player.cuePlaylist) {
-        // Use YouTube's search playlist feature
-        player.cuePlaylist({
-          listType: 'search',
-          list: query
-        });
-        player.playVideo();
-        isPlaying = true;
-        document.getElementById('play-btn').textContent = '⏸';
-      } else {
-        // Create new player with search
-        player = new YT.Player('player', {
-          height: '100%',
-          width: '100%',
-          playerVars: {
-            listType: 'search',
-            list: query,
-            autoplay: 1,
-            controls: 1,
-            modestbranding: 1,
-            rel: 0,
-            fs: 1
-          },
-          events: {
-            onReady: (e) => {
-              e.target.playVideo();
-            },
-            onStateChange: onPlayerStateChange
+      // Try backend API first for video ID
+      fetch(`/api/youtube_search?q=${encodeURIComponent(query)}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.video_id) {
+            playVideo(data.video_id);
+          } else {
+            // If backend fails, try searching with a simplified query
+            const simplifiedQuery = simplifyQuery(query);
+            if (simplifiedQuery !== query) {
+              // Try again with simplified query
+              fetch(`/api/youtube_search?q=${encodeURIComponent(simplifiedQuery)}`)
+                .then(r => r.json())
+                .then(data => {
+                  if (data.video_id) {
+                    playVideo(data.video_id);
+                  } else {
+                    handleNoVideo(query);
+                  }
+                })
+                .catch(() => handleNoVideo(query));
+            } else {
+              handleNoVideo(query);
+            }
           }
+        })
+        .catch(err => {
+          console.error('Search failed:', err);
+          handleNoVideo(query);
         });
-        isPlaying = true;
-        document.getElementById('play-btn').textContent = '⏸';
-      }
-      
-      // Try to get thumbnail for background (fallback to generic music bg)
-      updateBlurBackgroundGeneric();
+    }
+    
+    function simplifyQuery(query) {
+      // Remove special characters and clean up the query
+      let simplified = query
+        .replace(/[—–-]/g, ' ') // Replace dashes with spaces
+        .replace(/\(.*?\)/g, '') // Remove parentheses content
+        .replace(/\[.*?\]/g, '') // Remove brackets content
+        .replace(/ft\.?|feat\.?|featuring/gi, '') // Remove featuring
+        .replace(/official|audio|video|music|song|hd|720p|1080p|320/gi, '') // Remove common words
+        .replace(/\s+/g, ' ') // Replace multiple spaces
+        .trim();
+      return simplified;
+    }
+    
+    function handleNoVideo(query) {
+      document.getElementById('current-title').textContent = query + ' (Not found, skipping...)';
+      console.error('Could not find video for:', query);
+      setTimeout(() => {
+        nextSong();
+      }, 2000);
     }
     
     function updateBlurBackgroundGeneric() {
-      // Use a generic music-themed gradient since we don't have video ID
       const blurBg = document.getElementById('blur-bg');
-      blurBg.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)';
+      blurBg.style.backgroundImage = 'linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%)';
     }
     
     function playVideo(videoId) {

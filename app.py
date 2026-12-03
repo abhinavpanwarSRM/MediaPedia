@@ -1233,10 +1233,11 @@ def youtube_search():
     
     # Enhance query for better results
     enhanced_queries = [
+        f"{query} official audio",  # Try with "official audio" first
+        f"{query} official video",  # Then official video
         query,  # Original query
-        f"{query} official audio",  # Try with "official audio"
         f"{query} song",  # Try with "song"
-        f"{query} music video",  # Try with "music video"
+        f"{query} music",  # Try with "music"
     ]
     
     for api_key in api_keys:
@@ -1245,18 +1246,27 @@ def youtube_search():
         
         for search_query in enhanced_queries:
             try:
-                url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={search_query}&type=video&videoCategoryId=10&maxResults=1&key={api_key}"
+                # Remove music category filter to get more results
+                url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={search_query}&type=video&maxResults=1&key={api_key}"
                 response = http_requests.get(url, timeout=5)
                 data = response.json()
                 
                 if 'items' in data and len(data['items']) > 0:
                     video_id = data['items'][0]['id']['videoId']
+                    log.info(f"Found video for '{query}': {video_id} (using query: '{search_query}')")
                     return jsonify({'video_id': video_id, 'query_used': search_query})
+                    
+                # Check if we hit quota limit
+                if 'error' in data and data['error'].get('errors', [{}])[0].get('reason') == 'quotaExceeded':
+                    log.warning(f"Quota exceeded for API key")
+                    continue  # Try next API key
+                    
             except Exception as e:
                 log.warning(f"YouTube search failed for '{search_query}': {e}")
                 continue
     
     # If all attempts fail, return null but with the query so frontend can handle it
+    log.error(f"Could not find video for query: '{query}'")
     return jsonify({'video_id': None, 'query': query, 'error': 'No results found'})
 
 # ===== Custom Error Handler =====
