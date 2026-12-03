@@ -1224,6 +1224,9 @@ def manage_author_songs():
     songs = []
     if author_songs_collection is not None:
         songs = list(author_songs_collection.find().sort('position', 1))
+        # Convert ObjectId to string for JSON serialization
+        for song in songs:
+            song['_id'] = str(song['_id'])
     
     return render_template('authors_choice_music_manage.html', username='abhinav', songs=songs)
 
