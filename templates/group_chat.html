@@ -2606,14 +2606,15 @@
       if (!exp) return;
       
       const allMembers = expenseData.sw_group.members;
-      
-      // Create member selection checkboxes with current split_among pre-selected
       const memberCheckboxes = allMembers.map(m => 
         `<label style="display:flex;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border-radius:6px;cursor:pointer;">
           <input type="checkbox" value="${m}" ${exp.split_among.includes(m) ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
           <span style="font-size:0.9rem;">${m}</span>
         </label>`
       ).join('');
+      
+      const allCategories = ['food','groceries','restaurant','cafe','fast_food','delivery','alcohol','travel','flight','train','bus','taxi','uber','fuel','parking','rent','utilities','electricity','water','gas','internet','phone','entertainment','movies','concerts','sports','games','streaming','shopping','clothing','electronics','accessories','cosmetics','gifts','health','medical','gym','pharmacy','education','tuition','books','courses','subscriptions','bills','insurance','personal_care','pets','children','charity','business','other'];
+      const categoryEmojis = {food:'🍽',groceries:'🛒',restaurant:'🍴',cafe:'☕',fast_food:'🍔',delivery:'📦',alcohol:'🍷',travel:'✈️',flight:'🛫',train:'🚂',bus:'🚌',taxi:'🚕',uber:'🚗',fuel:'⛽',parking:'🅿️',rent:'🏠',utilities:'💡',electricity:'⚡',water:'💧',gas:'🔥',internet:'🌐',phone:'📱',entertainment:'🎭',movies:'🎬',concerts:'🎵',sports:'⚽',games:'🎮',streaming:'📺',shopping:'🛍',clothing:'👕',electronics:'💻',accessories:'⌚',cosmetics:'💄',gifts:'🎁',health:'🏥',medical:'💊',gym:'🏋️',pharmacy:'💉',education:'📚',tuition:'📖',books:'📕',courses:'🎓',subscriptions:'📋',bills:'🧾',insurance:'🛡️',personal_care:'🧴',pets:'🐾',children:'👶',charity:'🤝',business:'💼',other:'📌'};
       
       const modalHTML = `
         <div id="expense-edit-modal" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s;">
@@ -2622,32 +2623,34 @@
             
             <input type="text" id="edit-desc" value="${exp.description}" placeholder="Description" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
             
-            <input type="number" id="edit-amount" value="${exp.amount}" placeholder="Amount (₹)" step="0.01" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+            <input type="number" id="edit-amount" value="${exp.amount}" placeholder="Amount (₹)" step="0.01" onchange="updateEditSplitUI()" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
             
             <select id="edit-paidby" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
               ${allMembers.map(m => `<option value="${m}" ${m === exp.paid_by ? 'selected' : ''}>Paid by: ${m}</option>`).join('')}
             </select>
             
             <select id="edit-category" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
-              <option value="food" ${exp.category === 'food' ? 'selected' : ''}>🍽️ Food & Dining</option>
-              <option value="travel" ${exp.category === 'travel' ? 'selected' : ''}>✈️ Travel</option>
-              <option value="entertainment" ${exp.category === 'entertainment' ? 'selected' : ''}>🎬 Entertainment</option>
-              <option value="shopping" ${exp.category === 'shopping' ? 'selected' : ''}>🛍️ Shopping</option>
-              <option value="groceries" ${exp.category === 'groceries' ? 'selected' : ''}>🛒 Groceries</option>
-              <option value="rent" ${exp.category === 'rent' ? 'selected' : ''}>🏠 Rent</option>
-              <option value="utilities" ${exp.category === 'utilities' ? 'selected' : ''}>⚡ Utilities</option>
-              <option value="health" ${exp.category === 'health' ? 'selected' : ''}>💊 Health</option>
-              <option value="education" ${exp.category === 'education' ? 'selected' : ''}>📚 Education</option>
-              <option value="other" ${exp.category === 'other' ? 'selected' : ''}>📌 Other</option>
+              ${allCategories.map(c => `<option value="${c}" ${exp.category === c ? 'selected' : ''}>${categoryEmojis[c] || '📌'} ${c.replace(/_/g,' ').replace(/\b\w/g,l=>l.toUpperCase())}</option>`).join('')}
             </select>
+            
+            <input type="date" id="edit-date" value="${exp.date || ''}" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
             
             <div style="margin-bottom:0.75rem;">
               <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Split among:</div>
-              <div id="edit-member-selection" style="display:flex;flex-direction:column;gap:6px;">
-                ${memberCheckboxes}
-              </div>
+              <div id="edit-member-selection" style="display:flex;flex-direction:column;gap:6px;">${memberCheckboxes}</div>
               <button onclick="toggleAllMembersEdit()" style="margin-top:0.5rem;background:rgba(255,255,255,0.08);border:none;color:var(--whatsapp-gray);border-radius:4px;padding:0.4rem 0.75rem;font-size:0.75rem;cursor:pointer;">Toggle All</button>
             </div>
+            
+            <div style="margin-bottom:0.75rem;">
+              <select id="edit-splittype" onchange="updateEditSplitUI()" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);font-size:0.9rem;">
+                <option value="equal" ${(exp.split_type||'equal')==='equal'?'selected':''}>Equal</option>
+                <option value="exact" ${exp.split_type==='exact'?'selected':''}>Exact amounts</option>
+                <option value="percent" ${exp.split_type==='percent'?'selected':''}>Percentages</option>
+              </select>
+              <div id="edit-split-inputs" style="display:none;margin-top:0.5rem;"></div>
+            </div>
+            
+            ${exp.image_url ? `<img src="${exp.image_url}" style="width:100%;max-width:200px;margin-bottom:0.75rem;border-radius:6px;" />` : ''}
             
             <div style="display:flex;gap:0.6rem;margin-top:1rem;">
               <button onclick="submitEditExpense('${expenseId}')" style="flex:1;background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.75rem;font-size:0.95rem;font-weight:600;cursor:pointer;">Update</button>
@@ -2659,17 +2662,30 @@
       
       document.body.insertAdjacentHTML('beforeend', modalHTML);
       document.getElementById('edit-desc').focus();
+      updateEditSplitUI();
     }
     
-    function toggleAllMembersEdit() {
-      const checkboxes = document.querySelectorAll('#edit-member-selection input[type="checkbox"]');
-      const allChecked = Array.from(checkboxes).every(cb => cb.checked);
-      checkboxes.forEach(cb => cb.checked = !allChecked);
-    }
-    
-    function closeExpenseEditModal() {
-      const modal = document.getElementById('expense-edit-modal');
-      if (modal) modal.remove();
+    function updateEditSplitUI() {
+      const splitType = document.getElementById('edit-splittype').value;
+      const container = document.getElementById('edit-split-inputs');
+      const amount = parseFloat(document.getElementById('edit-amount').value) || 0;
+      const selectedMembers = Array.from(document.querySelectorAll('#edit-member-selection input[type="checkbox"]:checked')).map(cb => cb.value);
+      
+      if (splitType === 'equal' || selectedMembers.length === 0) {
+        container.style.display = 'none';
+        return;
+      }
+      
+      container.style.display = 'block';
+      const unit = splitType === 'percent' ? '%' : '₹';
+      const perPerson = splitType === 'exact' ? (amount / selectedMembers.length).toFixed(2) : (100 / selectedMembers.length).toFixed(2);
+      
+      container.innerHTML = selectedMembers.map(m => `
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <span style="flex:1;font-size:0.85rem;">${m}</span>
+          <input type="number" step="0.01" value="${perPerson}" data-member="${m}" style="width:80px;padding:0.4rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:4px;color:var(--text-color);font-size:0.85rem;" placeholder="${unit}" />
+        </div>
+      `).join('');
     }
     
     function submitEditExpense(expenseId) {
@@ -2677,26 +2693,26 @@
       const amount = parseFloat(document.getElementById('edit-amount').value);
       const paidBy = document.getElementById('edit-paidby').value;
       const category = document.getElementById('edit-category').value;
+      const date = document.getElementById('edit-date').value;
+      const splitType = document.getElementById('edit-splittype').value;
+      const selectedMembers = Array.from(document.querySelectorAll('#edit-member-selection input[type="checkbox"]:checked')).map(cb => cb.value);
       
-      const selectedMembers = Array.from(document.querySelectorAll('#edit-member-selection input[type="checkbox"]:checked'))
-        .map(cb => cb.value);
+      if (!desc || !amount || amount <= 0 || selectedMembers.length === 0) {
+        alert('Please fill all required fields');
+        return;
+      }
       
-      if (!desc) { alert('Please enter a description'); return; }
-      if (!amount || isNaN(amount) || amount <= 0) { alert('Please enter a valid amount'); return; }
-      if (selectedMembers.length === 0) { alert('Please select at least one person to split with'); return; }
+      const body = {description: desc, amount, paid_by: paidBy, category, date, split_type: splitType, split_among: selectedMembers};
       
-      fetch(`/api/sw/chat_group/${GROUP_ID}/expense/${expenseId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          description: desc,
-          amount: amount,
-          paid_by: paidBy,
-          category: category,
-          split_type: 'equal',
-          split_among: selectedMembers
-        })
-      })
+      if (splitType !== 'equal') {
+        const splits = {};
+        document.querySelectorAll('#edit-split-inputs input[type="number"]').forEach(input => {
+          splits[input.getAttribute('data-member')] = parseFloat(input.value) || 0;
+        });
+        body.splits = splits;
+      }
+      
+      fetch(`/api/sw/chat_group/${GROUP_ID}/expense/${expenseId}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
         .then(r => r.json())
         .then(data => {
           if (data.error) { alert(data.error); return; }
@@ -2705,6 +2721,18 @@
           loadExpenses();
         })
         .catch(() => alert('Failed to update'));
+    }
+    
+    function toggleAllMembersEdit() {
+      const checkboxes = document.querySelectorAll('#edit-member-selection input[type="checkbox"]');
+      const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+      checkboxes.forEach(cb => cb.checked = !allChecked);
+      updateEditSplitUI();
+    }
+    
+    function closeExpenseEditModal() {
+      const modal = document.getElementById('expense-edit-modal');
+      if (modal) modal.remove();
     }
 
     function renderListTab(content) {
@@ -2758,19 +2786,24 @@
       filtered.forEach(exp => {
         const isMine = exp.paid_by === ME;
         const myShare = exp.member_shares?.[ME] || 0;
+        const splitTypeBadge = exp.split_type === 'exact' ? '💰 Exact' : exp.split_type === 'percent' ? '📊 %' : '➗ Equal';
+        const imgBanner = exp.image_url ? `<img src="${exp.image_url}" style="width:100%;max-width:200px;border-radius:6px;margin-top:0.4rem;cursor:pointer;" onclick="window.open('${exp.image_url}','_blank')" />` : '';
+        
         html += `
           <div style="padding:0.7rem 0.8rem;background:rgba(255,255,255,0.03);border-radius:8px;margin-bottom:0.4rem;border:1px solid rgba(255,255,255,0.05);">
-            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:0.4rem;">
+            ${imgBanner}
+            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:0.4rem;${imgBanner ? 'margin-top:0.5rem;' : ''}">
               <div style="flex:1;">
                 <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:3px;">
                   <span style="font-size:1.1rem;">${getCategoryEmoji(exp.category)}</span>
                   <span style="font-weight:700;color:#fff;font-size:0.9rem;">${escHtml(exp.description)}</span>
+                  <span style="font-size:0.65rem;padding:2px 6px;background:rgba(0,168,132,0.15);color:#00a884;border-radius:10px;">${splitTypeBadge}</span>
                 </div>
-                <div style="font-size:0.7rem;color:var(--whatsapp-gray);">${exp.paid_by} · ${exp.date} · ${exp.split_type}</div>
+                <div style="font-size:0.7rem;color:var(--whatsapp-gray);">${exp.paid_by} · ${exp.date || 'No date'}</div>
               </div>
               <div style="text-align:right;">
                 <div style="font-weight:800;color:var(--whatsapp-green);font-size:1.05rem;">₹${exp.amount}</div>
-                ${myShare ? `<div style="font-size:0.68rem;color:var(--whatsapp-gray);">Your: ₹${myShare}</div>` : ''}
+                ${myShare ? `<div style="font-size:0.68rem;color:var(--whatsapp-gray);">Your: ₹${myShare.toFixed(2)}</div>` : ''}
               </div>
             </div>
             <div style="display:flex;gap:0.3rem;flex-wrap:wrap;">

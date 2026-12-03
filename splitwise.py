@@ -1120,3 +1120,25 @@ def unlink_chat_group(group_id):
         return jsonify({'error': 'Group not found'}), 404
     sw_groups_col.update_one({'group_id': group_id}, {'$unset': {'chat_group_id': ''}})
     return jsonify({'success': True})
+
+
+@splitwise_bp.route('/api/sw/groups/<group_id>', methods=['DELETE'])
+def delete_group(group_id):
+    """Delete a Splitwise group and unlink from chat if linked."""
+    username = _current_user()
+    if not username:
+        return jsonify({'error': 'Not logged in'}), 401
+    g = sw_groups_col.find_one({'group_id': group_id})
+    if not g:
+        return jsonify({'error': 'Group not found'}), 404
+    if g.get('created_by') != username:
+        return jsonify({'error': 'Only creator can delete group'}), 403
+    
+    # Delete all expenses
+    sw_expenses_col.delete_many({'group_id': group_id})
+    # Delete all settlements
+    sw_settlements_col.delete_many({'group_id': group_id})
+    # Delete group
+    sw_groups_col.delete_one({'group_id': group_id})
+    
+    return jsonify({'success': True})
