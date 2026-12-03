@@ -210,8 +210,7 @@ def rename_group(group_id):
     g = sw_groups_col.find_one({'group_id': group_id, 'members': username})
     if not g:
         return jsonify({'error': 'Not found'}), 404
-    if g.get('created_by') != username:
-        return jsonify({'error': 'Only the group creator can rename it'}), 403
+    # Allow any member to rename (not just creator)
     name = (request.json or {}).get('name', '').strip()[:60]
     if not name:
         return jsonify({'error': 'Name required'}), 400
@@ -1155,18 +1154,28 @@ def upload_cover_photo(group_id):
         return jsonify({'error': 'Group not found'}), 404
     
     from flask import request
-    file = request.files.get('file')
-    if not file:
-        return jsonify({'error': 'No file provided'}), 400
+    import uuid
+    from app import images_collection, _compress_image, ALLOWED_EXT, MAX_UPLOAD_BYTES
+    from datetime import datetime, timezone
     
-    # Use the same image upload as group chat
-    try:
-        from app import handle_image_upload
-        url = handle_image_upload(file)
-        sw_groups_col.update_one({'group_id': group_id}, {'$set': {'cover_photo': url}})
-        return jsonify({'success': True, 'url': url})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    f = request.files.get('file')
+    if not f or not f.filename:
+        return jsonify({'error': 'No file'}), 400
+    ext = f.filename.rsplit('.', 1)[-1].lower() if '.' in f.filename else ''
+    if ext not in ALLOWED_EXT:
+        return jsonify({'error': 'Only jpg/png/gif/webp allowed'}), 400
+    data = f.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        return jsonify({'error': 'File too large (max 5 MB)'}), 400
+    data, mime = _compress_image(data, ext)
+    image_id = uuid.uuid4().hex[:16]
+    images_collection.insert_one({
+        'image_id': image_id, 'data': data, 'mime': mime,
+        'uploaded_by': username, 'created_at': datetime.now(timezone.utc)
+    })
+    cover_url = f'/api/img/{image_id}'
+    sw_groups_col.update_one({'group_id': group_id}, {'$set': {'cover_photo': cover_url}})
+    return jsonify({'success': True, 'url': cover_url})
 
 
 @splitwise_bp.route('/api/sw/groups/<group_id>/cover', methods=['DELETE'])
