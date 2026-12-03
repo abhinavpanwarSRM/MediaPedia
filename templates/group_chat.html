@@ -2459,30 +2459,102 @@
       const exp = expenseData.expenses.find(e => e.expense_id === expenseId);
       if (!exp) return;
       
-      const desc = prompt('Description:', exp.description);
-      if (desc === null) return;
+      const allMembers = expenseData.sw_group.members;
       
-      const amount = prompt('Amount (₹):', exp.amount);
-      if (amount === null) return;
-      if (isNaN(amount)) { alert('Invalid amount'); return; }
+      // Create member selection checkboxes with current split_among pre-selected
+      const memberCheckboxes = allMembers.map(m => 
+        `<label style="display:flex;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border-radius:6px;cursor:pointer;">
+          <input type="checkbox" value="${m}" ${exp.split_among.includes(m) ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
+          <span style="font-size:0.9rem;">${m}</span>
+        </label>`
+      ).join('');
       
-      const category = prompt('Category (food/travel/rent/utilities/entertainment/shopping/health/education/other):', exp.category);
+      const modalHTML = `
+        <div id="expense-edit-modal" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s;">
+          <div style="background:var(--chat-bg);border-radius:12px;width:min(90%,420px);max-height:85vh;overflow-y:auto;padding:1.2rem;">
+            <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--whatsapp-green);">✏️ Edit Expense</h3>
+            
+            <input type="text" id="edit-desc" value="${exp.description}" placeholder="Description" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+            
+            <input type="number" id="edit-amount" value="${exp.amount}" placeholder="Amount (₹)" step="0.01" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+            
+            <select id="edit-paidby" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+              ${allMembers.map(m => `<option value="${m}" ${m === exp.paid_by ? 'selected' : ''}>Paid by: ${m}</option>`).join('')}
+            </select>
+            
+            <select id="edit-category" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+              <option value="food" ${exp.category === 'food' ? 'selected' : ''}>🍽️ Food & Dining</option>
+              <option value="travel" ${exp.category === 'travel' ? 'selected' : ''}>✈️ Travel</option>
+              <option value="entertainment" ${exp.category === 'entertainment' ? 'selected' : ''}>🎬 Entertainment</option>
+              <option value="shopping" ${exp.category === 'shopping' ? 'selected' : ''}>🛍️ Shopping</option>
+              <option value="groceries" ${exp.category === 'groceries' ? 'selected' : ''}>🛒 Groceries</option>
+              <option value="rent" ${exp.category === 'rent' ? 'selected' : ''}>🏠 Rent</option>
+              <option value="utilities" ${exp.category === 'utilities' ? 'selected' : ''}>⚡ Utilities</option>
+              <option value="health" ${exp.category === 'health' ? 'selected' : ''}>💊 Health</option>
+              <option value="education" ${exp.category === 'education' ? 'selected' : ''}>📚 Education</option>
+              <option value="other" ${exp.category === 'other' ? 'selected' : ''}>📌 Other</option>
+            </select>
+            
+            <div style="margin-bottom:0.75rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Split among:</div>
+              <div id="edit-member-selection" style="display:flex;flex-direction:column;gap:6px;">
+                ${memberCheckboxes}
+              </div>
+              <button onclick="toggleAllMembersEdit()" style="margin-top:0.5rem;background:rgba(255,255,255,0.08);border:none;color:var(--whatsapp-gray);border-radius:4px;padding:0.4rem 0.75rem;font-size:0.75rem;cursor:pointer;">Toggle All</button>
+            </div>
+            
+            <div style="display:flex;gap:0.6rem;margin-top:1rem;">
+              <button onclick="submitEditExpense('${expenseId}')" style="flex:1;background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.75rem;font-size:0.95rem;font-weight:600;cursor:pointer;">Update</button>
+              <button onclick="closeExpenseEditModal()" style="background:rgba(255,255,255,0.1);border:none;color:var(--text-color);border-radius:6px;padding:0.75rem 1rem;font-size:0.95rem;cursor:pointer;">Cancel</button>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      document.body.insertAdjacentHTML('beforeend', modalHTML);
+      document.getElementById('edit-desc').focus();
+    }
+    
+    function toggleAllMembersEdit() {
+      const checkboxes = document.querySelectorAll('#edit-member-selection input[type="checkbox"]');
+      const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+      checkboxes.forEach(cb => cb.checked = !allChecked);
+    }
+    
+    function closeExpenseEditModal() {
+      const modal = document.getElementById('expense-edit-modal');
+      if (modal) modal.remove();
+    }
+    
+    function submitEditExpense(expenseId) {
+      const desc = document.getElementById('edit-desc').value.trim();
+      const amount = parseFloat(document.getElementById('edit-amount').value);
+      const paidBy = document.getElementById('edit-paidby').value;
+      const category = document.getElementById('edit-category').value;
+      
+      const selectedMembers = Array.from(document.querySelectorAll('#edit-member-selection input[type="checkbox"]:checked'))
+        .map(cb => cb.value);
+      
+      if (!desc) { alert('Please enter a description'); return; }
+      if (!amount || isNaN(amount) || amount <= 0) { alert('Please enter a valid amount'); return; }
+      if (selectedMembers.length === 0) { alert('Please select at least one person to split with'); return; }
       
       fetch(`/api/sw/chat_group/${GROUP_ID}/expense/${expenseId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           description: desc,
-          amount: parseFloat(amount),
-          category: category || exp.category,
-          paid_by: exp.paid_by,
-          split_type: exp.split_type,
-          split_among: exp.split_among
+          amount: amount,
+          paid_by: paidBy,
+          category: category,
+          split_type: 'equal',
+          split_among: selectedMembers
         })
       })
         .then(r => r.json())
         .then(data => {
           if (data.error) { alert(data.error); return; }
+          closeExpenseEditModal();
           alert('✅ Expense updated!');
           loadExpenses();
         })
@@ -2723,31 +2795,108 @@
     }
 
     function addExpenseAdvanced() {
-      const desc = prompt('Expense description:');
-      if (!desc) return;
-      const amount = prompt('Amount (₹):');
-      if (!amount || isNaN(amount)) { alert('Invalid amount'); return; }
+      const allMembers = {{ group.members | tojson }};
       
-      const category = prompt('Category (food/travel/rent/utilities/entertainment/shopping/health/education/other):', 'other');
-
+      // Create member selection dialog
+      const memberCheckboxes = allMembers.map(m => 
+        `<label style="display:flex;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.05);border-radius:6px;cursor:pointer;">
+          <input type="checkbox" value="${m}" ${m === ME ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
+          <span style="font-size:0.9rem;">${m}</span>
+        </label>`
+      ).join('');
+      
+      const modalHTML = `
+        <div id="expense-add-modal" style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn 0.2s;">
+          <div style="background:var(--chat-bg);border-radius:12px;width:min(90%,420px);max-height:85vh;overflow-y:auto;padding:1.2rem;">
+            <h3 style="margin:0 0 1rem;font-size:1.1rem;color:var(--whatsapp-green);">💸 Add Expense</h3>
+            
+            <input type="text" id="exp-desc" placeholder="Description (e.g., Lunch)" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+            
+            <input type="number" id="exp-amount" placeholder="Amount (₹)" step="0.01" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+            
+            <select id="exp-paidby" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+              ${allMembers.map(m => `<option value="${m}" ${m === ME ? 'selected' : ''}>Paid by: ${m}</option>`).join('')}
+            </select>
+            
+            <select id="exp-category" style="width:100%;padding:0.65rem;background:var(--input-bg);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:var(--text-color);margin-bottom:0.75rem;font-size:0.9rem;">
+              <option value="food">🍽️ Food & Dining</option>
+              <option value="travel">✈️ Travel</option>
+              <option value="entertainment">🎬 Entertainment</option>
+              <option value="shopping">🛍️ Shopping</option>
+              <option value="groceries">🛒 Groceries</option>
+              <option value="rent">🏠 Rent</option>
+              <option value="utilities">⚡ Utilities</option>
+              <option value="health">💊 Health</option>
+              <option value="education">📚 Education</option>
+              <option value="other">📌 Other</option>
+            </select>
+            
+            <div style="margin-bottom:0.75rem;">
+              <div style="font-size:0.85rem;font-weight:600;margin-bottom:0.5rem;color:var(--whatsapp-gray);">Split among:</div>
+              <div id="member-selection" style="display:flex;flex-direction:column;gap:6px;">
+                ${memberCheckboxes}
+              </div>
+              <button onclick="toggleAllMembers()" style="margin-top:0.5rem;background:rgba(255,255,255,0.08);border:none;color:var(--whatsapp-gray);border-radius:4px;padding:0.4rem 0.75rem;font-size:0.75rem;cursor:pointer;">Toggle All</button>
+            </div>
+            
+            <div style="display:flex;gap:0.6rem;margin-top:1rem;">
+              <button onclick="submitExpense()" style="flex:1;background:var(--whatsapp-green);border:none;color:#fff;border-radius:6px;padding:0.75rem;font-size:0.95rem;font-weight:600;cursor:pointer;">Add Expense</button>
+              <button onclick="closeExpenseAddModal()" style="background:rgba(255,255,255,0.1);border:none;color:var(--text-color);border-radius:6px;padding:0.75rem 1rem;font-size:0.95rem;cursor:pointer;">Cancel</button>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      document.body.insertAdjacentHTML('beforeend', modalHTML);
+      document.getElementById('exp-desc').focus();
+    }
+    
+    function toggleAllMembers() {
+      const checkboxes = document.querySelectorAll('#member-selection input[type="checkbox"]');
+      const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+      checkboxes.forEach(cb => cb.checked = !allChecked);
+    }
+    
+    function closeExpenseAddModal() {
+      const modal = document.getElementById('expense-add-modal');
+      if (modal) modal.remove();
+    }
+    
+    function submitExpense() {
+      const desc = document.getElementById('exp-desc').value.trim();
+      const amount = parseFloat(document.getElementById('exp-amount').value);
+      const paidBy = document.getElementById('exp-paidby').value;
+      const category = document.getElementById('exp-category').value;
+      
+      const selectedMembers = Array.from(document.querySelectorAll('#member-selection input[type="checkbox"]:checked'))
+        .map(cb => cb.value);
+      
+      if (!desc) { alert('Please enter a description'); return; }
+      if (!amount || isNaN(amount) || amount <= 0) { alert('Please enter a valid amount'); return; }
+      if (selectedMembers.length === 0) { alert('Please select at least one person to split with'); return; }
+      
       fetch(`/api/sw/chat_group/${GROUP_ID}/add_expense`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           description: desc,
-          amount: parseFloat(amount),
-          paid_by: ME,
-          category: category || 'other',
+          amount: amount,
+          paid_by: paidBy,
+          category: category,
           split_type: 'equal',
-          split_among: {{ group.members | tojson }}
+          split_among: selectedMembers
         })
       })
         .then(r => r.json())
         .then(data => {
           if (data.error) { alert(data.error); return; }
+          closeExpenseAddModal();
           alert('✅ Expense added!');
           loadExpenses();
-          sendMessage(`💸 ${ME} added expense: ${desc} - ₹${amount}`);
+          const splitInfo = selectedMembers.length === {{ group.members | length }} 
+            ? 'split equally' 
+            : `split among ${selectedMembers.join(', ')}`;
+          sendMessage(`💸 ${ME} added expense: ${desc} - ₹${amount} (${splitInfo})`);
         })
         .catch(() => alert('Failed to add expense'));
     }

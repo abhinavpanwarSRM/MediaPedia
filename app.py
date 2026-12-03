@@ -3483,6 +3483,19 @@ def add_group_member(group_id):
     if users_collection is not None and not users_collection.find_one({'username': target}):
         return jsonify({'error': 'User not found'}), 404
     groups_collection.update_one({'group_id': group_id}, {'$addToSet': {'members': target}})
+    
+    # Auto-add to linked Splitwise group if exists
+    try:
+        sw_groups_col = db.sw_groups
+        sw_group = sw_groups_col.find_one({'chat_group_id': group_id})
+        if sw_group:
+            sw_groups_col.update_one(
+                {'chat_group_id': group_id}, 
+                {'$addToSet': {'members': target}}
+            )
+    except Exception as e:
+        log.error(f"Failed to add member to Splitwise group: {e}")
+    
     send_push(target, {
         'title': f'💬 {username} added you to {group["name"]}',
         'body': 'Tap to join the group chat',
@@ -3543,6 +3556,20 @@ def remove_group_member(group_id, target):
     if target != username and group.get('creator') != username:
         return jsonify({'error': 'Only creator can remove members'}), 403
     groups_collection.update_one({'group_id': group_id}, {'$pull': {'members': target}})
+    
+    # Auto-remove from linked Splitwise group if exists
+    try:
+        sw_groups_col = db.sw_groups
+        sw_group = sw_groups_col.find_one({'chat_group_id': group_id})
+        if sw_group and sw_group.get('created_by') != target:
+            # Don't remove creator from Splitwise group
+            sw_groups_col.update_one(
+                {'chat_group_id': group_id}, 
+                {'$pull': {'members': target}}
+            )
+    except Exception as e:
+        log.error(f"Failed to remove member from Splitwise group: {e}")
+    
     return jsonify({'success': True})
 
 # ── Group online presence (in-memory) ──

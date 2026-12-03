@@ -275,6 +275,21 @@ def add_member(group_id):
     if not g:
         return jsonify({'error': 'Group not found'}), 404
     sw_groups_col.update_one({'group_id': group_id}, {'$addToSet': {'members': new_member}})
+    
+    # Auto-add to linked group chat if exists
+    chat_group_id = g.get('chat_group_id')
+    if chat_group_id:
+        try:
+            from app import db
+            groups_col = db.group_chats
+            groups_col.update_one(
+                {'group_id': chat_group_id}, 
+                {'$addToSet': {'members': new_member}}
+            )
+        except Exception as e:
+            import logging
+            logging.error(f"Failed to add member to group chat: {e}")
+    
     send_push(new_member, {
         'title': '👥 Added to a Split group',
         'body': f'{username} added you to "{g["name"]}"',
@@ -297,6 +312,24 @@ def remove_member(group_id, member):
     if member == g.get('created_by'):
         return jsonify({'error': 'Cannot remove the group creator'}), 400
     sw_groups_col.update_one({'group_id': group_id}, {'$pull': {'members': member}})
+    
+    # Auto-remove from linked group chat if exists
+    chat_group_id = g.get('chat_group_id')
+    if chat_group_id:
+        try:
+            from app import db
+            groups_col = db.group_chats
+            chat_group = groups_col.find_one({'group_id': chat_group_id})
+            # Only remove if they're not the chat creator
+            if chat_group and chat_group.get('creator') != member:
+                groups_col.update_one(
+                    {'group_id': chat_group_id}, 
+                    {'$pull': {'members': member}}
+                )
+        except Exception as e:
+            import logging
+            logging.error(f"Failed to remove member from group chat: {e}")
+    
     return jsonify({'success': True})
 
 
