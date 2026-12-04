@@ -160,11 +160,12 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       padding: 2rem;
       max-width: 1800px;
       margin: 0 auto;
       width: 100%;
+      min-height: 100vh;
     }
     
     .player-header {
@@ -173,9 +174,9 @@
       align-items: center;
       text-align: center;
       padding: 1rem 0;
-      margin-bottom: 2rem;
       width: 100%;
       position: relative;
+      flex-shrink: 0;
     }
     
     .header-left {
@@ -469,8 +470,18 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      margin-bottom: 2rem;
       width: 100%;
+      flex-shrink: 0;
+    }
+    
+    .controls-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      width: 100%;
+      flex-shrink: 0;
+      padding-bottom: 1rem;
     }
     
     #player {
@@ -487,31 +498,31 @@
     
     /* Hide all YouTube UI elements */
     #player iframe {
-      pointer-events: none;
+      pointer-events: none !important;
+      border: none;
     }
     
-    /* Transparent overlay to block all interactions */
+    /* Transparent overlay to block ALL interactions */
     #player::before {
       content: '';
       position: absolute;
       inset: 0;
       background: transparent;
-      z-index: 10;
+      z-index: 999;
       pointer-events: auto;
       cursor: default;
+      border-radius: 50%;
     }
     
-    /* Additional layer to block YouTube UI */
+    /* Additional layer to ensure no YouTube UI shows */
     #player::after {
       content: '';
       position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 60px;
+      inset: 0;
       background: transparent;
       pointer-events: none;
-      z-index: 1;
+      z-index: 998;
+      border-radius: 50%;
     }
     
     #player:hover {
@@ -524,8 +535,68 @@
       justify-content: center;
       align-items: center;
       gap: 1.5rem;
-      padding: 1.5rem 0;
+      padding: 0;
       width: 100%;
+    }
+    
+    /* Mini control bar (above play controls) */
+    .mini-controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0;
+    }
+    
+    .mini-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #fff;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 300;
+      font-family: Arial, sans-serif;
+      line-height: 1;
+      text-decoration: none;
+      position: relative;
+    }
+    
+    .mini-btn:hover {
+      background: rgba(255,255,255,0.15);
+      border-color: rgba(255,255,255,0.3);
+      transform: scale(1.1);
+    }
+    
+    .mini-btn.repeat-all {
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.4);
+    }
+    
+    .mini-btn.repeat-one {
+      background: rgba(255,255,255,0.25);
+      border-color: rgba(255,255,255,0.5);
+    }
+    
+    .mini-btn.repeat-one::before {
+      content: '1';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 0.65rem;
+      font-weight: 600;
+      z-index: 1;
+    }
+    
+    .mini-btn.repeat-one span {
+      opacity: 0.6;
     }
     
     .control-btn {
@@ -948,17 +1019,21 @@
         height: 40px;
         font-size: 1rem;
       }
+      
+      .mini-btn {
+        width: 38px;
+        height: 38px;
+        font-size: 0.95rem;
+      }
     }
     
     @media (max-width: 768px) {
       .player-content {
         padding: 1rem;
-        justify-content: flex-start;
-        padding-top: 5rem;
+        min-height: 100vh;
       }
       
       .player-header {
-        margin-bottom: 1.5rem;
         padding: 0.5rem 0;
       }
       
@@ -996,15 +1071,29 @@
       }
       
       #player {
-        width: 60vh;
-        height: 60vh;
-        max-width: 500px;
-        max-height: 500px;
+        width: 55vh;
+        height: 55vh;
+        max-width: 450px;
+        max-height: 450px;
+      }
+      
+      .controls-section {
+        gap: 0.75rem;
+        padding-bottom: 0.75rem;
+      }
+      
+      .mini-controls {
+        gap: 0.6rem;
+      }
+      
+      .mini-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 0.9rem;
       }
       
       .controls {
         gap: 1rem;
-        padding: 1rem 0;
       }
       
       .control-btn {
@@ -1132,11 +1221,11 @@
     @media (max-width: 480px) {
       .player-content {
         padding: 0.75rem;
-        padding-top: 4.5rem;
+        min-height: 100vh;
       }
       
       .player-header {
-        margin-bottom: 1rem;
+        padding: 0.5rem 0;
       }
       
       .player-title {
@@ -1178,9 +1267,23 @@
         max-height: 350px;
       }
       
+      .controls-section {
+        gap: 0.6rem;
+        padding-bottom: 0.5rem;
+      }
+      
+      .mini-controls {
+        gap: 0.5rem;
+      }
+      
+      .mini-btn {
+        width: 34px;
+        height: 34px;
+        font-size: 0.85rem;
+      }
+      
       .controls {
         gap: 0.75rem;
-        padding: 0.75rem 0;
       }
       
       .control-btn {
@@ -1351,6 +1454,12 @@
         font-size: 0.9rem;
       }
       
+      .mini-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 0.8rem;
+      }
+      
       .control-btn {
         width: 40px;
         height: 40px;
@@ -1383,51 +1492,65 @@
     @media (max-height: 500px) and (orientation: landscape) {
       .player-content {
         padding: 0.5rem;
-        padding-top: 3.5rem;
-        justify-content: center;
+        min-height: 100vh;
+        justify-content: space-between;
       }
       
       .player-header {
-        margin-bottom: 0.5rem;
+        padding: 0.25rem 0;
       }
       
       .player-title {
-        font-size: 0.95rem;
+        font-size: 0.9rem;
       }
       
       .player-subtitle {
-        display: none;
+        font-size: 0.7rem;
       }
       
       .video-wrapper {
-        margin-bottom: 0.5rem;
+        flex-shrink: 1;
       }
       
       #player {
-        max-height: 50vh;
-        max-width: 50vh;
+        max-height: 40vh;
+        max-width: 40vh;
+      }
+      
+      .controls-section {
+        gap: 0.5rem;
+        padding-bottom: 0.25rem;
+      }
+      
+      .mini-controls {
+        gap: 0.5rem;
+      }
+      
+      .mini-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 0.85rem;
       }
       
       .controls {
-        padding: 0.5rem 0;
+        padding: 0;
         gap: 0.75rem;
       }
       
       .control-btn {
-        width: 40px;
-        height: 40px;
-        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        font-size: 0.95rem;
       }
       
       .control-btn.play {
-        width: 50px;
-        height: 50px;
-        margin-top: 0;
-        margin-bottom: 0;
+        width: 46px;
+        height: 46px;
+        font-size: 1.1rem;
       }
       
       .control-bar {
-        top: 3rem;
+        top: 2.5rem;
       }
     }
     
@@ -1484,14 +1607,8 @@
         </div>
       </div>
       
-      <!-- Collapsible Control Bar -->
+      <!-- Collapsible Control Bar (top right) -->
       <div class="control-bar" id="control-bar">
-        <button class="bar-btn" onclick="toggleRepeat()" id="repeat-btn-bar" title="Repeat Off" aria-label="Toggle repeat mode">
-          <span id="repeat-icon-bar">⟲</span>
-        </button>
-        <button class="bar-btn" onclick="toggleFullscreen()" id="fullscreen-btn-bar" aria-label="Toggle fullscreen">
-          <span id="fullscreen-icon-bar">[ ]</span>
-        </button>
         <button class="bar-btn" onclick="togglePlaylist()" aria-label="Open playlist">
           <span>|||</span>
         </button>
@@ -1504,10 +1621,20 @@
         <div id="player"></div>
       </div>
       
-      <div class="controls">
-        <button class="control-btn" onclick="prevSong()" title="Previous" aria-label="Previous song">‹</button>
-        <button class="control-btn play" onclick="togglePlay()" id="play-btn" title="Play/Pause" aria-label="Play or pause">&#9658;</button>
-        <button class="control-btn" onclick="nextSong()" title="Next" aria-label="Next song">›</button>
+      <div class="controls-section">
+        <!-- Mini controls above play buttons -->
+        <div class="mini-controls">
+          <button class="mini-btn" onclick="toggleRepeat()" id="repeat-btn-mini" title="Repeat Off" aria-label="Toggle repeat mode">
+            <span id="repeat-icon-mini">⟲</span>
+          </button>
+        </div>
+        
+        <!-- Main play controls -->
+        <div class="controls">
+          <button class="control-btn" onclick="prevSong()" title="Previous" aria-label="Previous song">‹</button>
+          <button class="control-btn play" onclick="togglePlay()" id="play-btn" title="Play/Pause" aria-label="Play or pause">&#9658;</button>
+          <button class="control-btn" onclick="nextSong()" title="Next" aria-label="Next song">›</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1586,11 +1713,29 @@
     
     // YouTube IFrame API
     function onYouTubeIframeAPIReady() {
+      // Auto-enter fullscreen on page load
+      enterFullscreen();
+      
       if (songs.length > 0) {
         loadSong(0);
       } else {
         document.getElementById('current-title').textContent = 'No songs in playlist';
       }
+    }
+    
+    function enterFullscreen() {
+      const elem = document.documentElement;
+      if (elem.requestFullscreen) {
+        elem.requestFullscreen().catch(err => {
+          console.log('Fullscreen request failed:', err);
+        });
+      } else if (elem.webkitRequestFullscreen) {
+        elem.webkitRequestFullscreen();
+      } else if (elem.msRequestFullscreen) {
+        elem.msRequestFullscreen();
+      }
+      isFullscreen = true;
+      document.body.classList.add('fullscreen-mode');
     }
     
     function loadSong(index) {
@@ -1828,6 +1973,40 @@
       } catch (e) {
         console.log('Could not access iframe:', e);
       }
+      
+      // Block all click/touch events on player
+      const playerDiv = document.getElementById('player');
+      if (playerDiv) {
+        playerDiv.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }, true);
+        
+        playerDiv.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }, true);
+        
+        playerDiv.addEventListener('touchend', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }, true);
+        
+        playerDiv.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }, true);
+        
+        playerDiv.addEventListener('mouseup', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }, true);
+      }
     }
     
     function togglePlay() {
@@ -1868,8 +2047,8 @@
     }
     
     function toggleRepeat() {
-      const btn = document.getElementById('repeat-btn-bar');
-      const icon = document.getElementById('repeat-icon-bar');
+      const btn = document.getElementById('repeat-btn-mini');
+      const icon = document.getElementById('repeat-icon-mini');
       
       // Cycle through modes: off -> all -> one -> off
       if (repeatMode === 'off') {
@@ -2207,10 +2386,6 @@
           e.preventDefault();
           togglePlaylist();
           break;
-        case 'f':
-          e.preventDefault();
-          toggleFullscreen();
-          break;
         case 'r':
           e.preventDefault();
           toggleRepeat();
@@ -2222,52 +2397,15 @@
       }
     });
     
-    // Fullscreen functionality
-    function toggleFullscreen() {
-      const elem = document.documentElement;
-      
-      if (!document.fullscreenElement) {
-        // Enter fullscreen
-        if (elem.requestFullscreen) {
-          elem.requestFullscreen();
-        } else if (elem.webkitRequestFullscreen) {
-          elem.webkitRequestFullscreen();
-        } else if (elem.msRequestFullscreen) {
-          elem.msRequestFullscreen();
-        }
-        isFullscreen = true;
-        document.body.classList.add('fullscreen-mode');
-        document.getElementById('fullscreen-icon-bar').textContent = '[x]';
-      } else {
-        // Exit fullscreen
-        if (document.exitFullscreen) {
-          document.exitFullscreen();
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        } else if (document.msExitFullscreen) {
-          document.msExitFullscreen();
-        }
-        isFullscreen = false;
-        isLocked = false;
-        document.body.classList.remove('fullscreen-mode');
-        document.getElementById('lock-overlay').classList.remove('active');
-        document.getElementById('lock-icon').textContent = '●';
-        document.getElementById('fullscreen-icon-bar').textContent = '[ ]';
-      }
-    }
-    
-    // Listen for fullscreen changes
+    // Listen for fullscreen changes (exit only - since we auto-enter)
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
     document.addEventListener('msfullscreenchange', handleFullscreenChange);
     
     function handleFullscreenChange() {
       if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
-        isFullscreen = false;
-        isLocked = false;
-        document.body.classList.remove('fullscreen-mode');
-        document.getElementById('lock-overlay').classList.remove('active');
-        document.getElementById('lock-icon').textContent = '●';
+        // User exited fullscreen - redirect back to authors_choice
+        window.location.href = '/authors_choice';
       }
     }
     
