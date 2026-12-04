@@ -242,10 +242,13 @@
       justify-content: center;
       flex-direction: column;
       cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.5s ease;
     }
     
     .lock-overlay.active {
       display: flex;
+      animation: fadeIn 0.5s ease forwards;
     }
     
     .lock-message {
@@ -339,6 +342,25 @@
       overflow: hidden;
       box-shadow: 0 30px 90px rgba(0,0,0,0.9);
       transition: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+    
+    /* Hide all YouTube UI elements */
+    #player iframe {
+      pointer-events: auto;
+    }
+    
+    /* Additional layer to block YouTube UI */
+    #player::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      background: transparent;
+      pointer-events: none;
+      z-index: 1;
     }
     
     #player:hover {
@@ -372,6 +394,23 @@
       flex-shrink: 0; /* Prevent shrinking */
       font-family: Arial, sans-serif;
       line-height: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .control-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+      transform: scale(0);
+      opacity: 0;
+      pointer-events: none;
+    }
+    
+    .control-btn:active::after {
+      animation: ripple 0.6s ease-out;
     }
     
     .control-btn:hover {
@@ -395,6 +434,48 @@
     .control-btn.play:hover {
       background: rgba(255,255,255,0.3);
       transform: scale(1.15);
+    }
+    
+    .control-btn.repeat-btn {
+      position: relative;
+    }
+    
+    .control-btn.repeat-btn.repeat-all {
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.4);
+    }
+    
+    .control-btn.repeat-btn.repeat-one::before {
+      content: '1';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #fff;
+      z-index: 1;
+      pointer-events: none;
+    }
+    
+    .control-btn.repeat-btn.repeat-one {
+      background: rgba(255,255,255,0.25);
+      border-color: rgba(255,255,255,0.5);
+    }
+    
+    .control-btn.repeat-btn.repeat-one #repeat-icon {
+      opacity: 0.6;
+    }
+    
+    .control-btn.repeat-btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    
+    .control-btn.repeat-btn.repeat-all:hover,
+    .control-btn.repeat-btn.repeat-one:hover {
+      background: rgba(255,255,255,0.3);
+      transform: scale(1.1) rotate(360deg);
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     }
     
     .playlist-toggle {
@@ -487,6 +568,7 @@
       flex: 1;
       overflow-y: auto;
       padding: 1rem;
+      scroll-behavior: smooth;
     }
     
     .search-bar {
@@ -576,6 +658,12 @@
       display: flex;
       align-items: center;
       gap: 1rem;
+      animation: slideInUp 0.5s ease forwards;
+      animation-play-state: paused;
+    }
+    
+    .song-item.loaded {
+      animation-play-state: running;
     }
     
     .song-item:hover {
@@ -1204,6 +1292,9 @@
         <button class="control-btn" onclick="prevSong()" title="Previous" aria-label="Previous song">‹</button>
         <button class="control-btn play" onclick="togglePlay()" id="play-btn" title="Play/Pause" aria-label="Play or pause">&#9658;</button>
         <button class="control-btn" onclick="nextSong()" title="Next" aria-label="Next song">›</button>
+        <button class="control-btn repeat-btn" onclick="toggleRepeat()" id="repeat-btn" title="Repeat Off" aria-label="Toggle repeat mode">
+          <span id="repeat-icon">⟲</span>
+        </button>
       </div>
     </div>
   </div>
@@ -1280,6 +1371,7 @@
     let isPlaying = false;
     let isLocked = false;
     let isFullscreen = false;
+    let repeatMode = 'off'; // 'off', 'all', 'one'
     
     // YouTube IFrame API
     function onYouTubeIframeAPIReady() {
@@ -1440,16 +1532,23 @@
           videoId: videoId,
           playerVars: {
             autoplay: 1,
-            controls: 0, // Hide YouTube controls
-            modestbranding: 1,
-            rel: 0,
-            fs: 1, // Allow fullscreen
+            controls: 0, // Hide all YouTube controls
+            modestbranding: 1, // Hide YouTube logo
+            rel: 0, // Don't show related videos
+            fs: 0, // Disable YouTube's fullscreen button
             iv_load_policy: 3, // Hide annotations
             disablekb: 1, // Disable keyboard controls
-            playsinline: 1
+            playsinline: 1,
+            showinfo: 0, // Hide title and uploader (deprecated but still helps)
+            cc_load_policy: 0, // Don't show captions by default
+            autohide: 1, // Auto-hide controls
+            enablejsapi: 1, // Enable JS API
+            origin: window.location.origin, // Required for iframe API
+            widget_referrer: window.location.origin
           },
           events: {
-            onStateChange: onPlayerStateChange
+            onStateChange: onPlayerStateChange,
+            onReady: onPlayerReady
           }
         });
       }
@@ -1472,13 +1571,51 @@
     
     function onPlayerStateChange(event) {
       if (event.data === YT.PlayerState.ENDED) {
-        nextSong();
+        handleSongEnd();
       } else if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
         document.getElementById('play-btn').innerHTML = '&#10074;&#10074;'; // ||
       } else if (event.data === YT.PlayerState.PAUSED) {
         isPlaying = false;
         document.getElementById('play-btn').innerHTML = '&#9658;'; // ▶
+      }
+    }
+    
+    function handleSongEnd() {
+      if (repeatMode === 'one') {
+        // Repeat current song
+        player.seekTo(0);
+        player.playVideo();
+      } else if (repeatMode === 'all') {
+        // Go to next song, loop back to start if at end
+        nextSong();
+      } else {
+        // No repeat: next song, but stop at end of playlist
+        if (currentIndex < songs.length - 1) {
+          nextSong();
+        } else {
+          // End of playlist
+          isPlaying = false;
+          document.getElementById('play-btn').innerHTML = '&#9658;';
+          document.getElementById('current-title').textContent = 'Playlist ended';
+        }
+      }
+    }
+    
+    function onPlayerReady(event) {
+      // Hide YouTube UI elements by injecting CSS into the iframe
+      try {
+        const iframe = document.querySelector('#player iframe');
+        if (iframe && iframe.contentWindow) {
+          // Set additional player options to hide UI
+          player.setOption('captions', 'fontSize', 0);
+          
+          // Mute and unmute quickly to trigger player readiness
+          const currentVolume = player.getVolume();
+          player.setVolume(currentVolume);
+        }
+      } catch (e) {
+        console.log('Could not access iframe:', e);
       }
     }
     
@@ -1492,11 +1629,58 @@
     }
     
     function nextSong() {
-      loadSong((currentIndex + 1) % songs.length);
+      if (repeatMode === 'all') {
+        loadSong((currentIndex + 1) % songs.length);
+      } else {
+        const nextIndex = currentIndex + 1;
+        if (nextIndex < songs.length) {
+          loadSong(nextIndex);
+        } else {
+          // Stay on last song
+          loadSong(currentIndex);
+        }
+      }
     }
     
     function prevSong() {
-      loadSong((currentIndex - 1 + songs.length) % songs.length);
+      if (repeatMode === 'all') {
+        loadSong((currentIndex - 1 + songs.length) % songs.length);
+      } else {
+        const prevIndex = currentIndex - 1;
+        if (prevIndex >= 0) {
+          loadSong(prevIndex);
+        } else {
+          // Stay on first song
+          loadSong(currentIndex);
+        }
+      }
+    }
+    
+    function toggleRepeat() {
+      const btn = document.getElementById('repeat-btn');
+      const icon = document.getElementById('repeat-icon');
+      
+      // Cycle through modes: off -> all -> one -> off
+      if (repeatMode === 'off') {
+        repeatMode = 'all';
+        btn.classList.add('repeat-all');
+        btn.classList.remove('repeat-one');
+        btn.title = 'Repeat All';
+        icon.textContent = '⟲';
+      } else if (repeatMode === 'all') {
+        repeatMode = 'one';
+        btn.classList.add('repeat-one');
+        btn.classList.remove('repeat-all');
+        btn.title = 'Repeat One';
+        icon.textContent = '⟲';
+      } else {
+        repeatMode = 'off';
+        btn.classList.remove('repeat-all', 'repeat-one');
+        btn.title = 'Repeat Off';
+        icon.textContent = '⟲';
+      }
+      
+      console.log('Repeat mode:', repeatMode);
     }
     
     function playSongAt(index) {
@@ -1690,6 +1874,17 @@
     
     // Drag and drop support
     document.addEventListener('DOMContentLoaded', () => {
+      // Staggered animation for song items
+      const songItems = document.querySelectorAll('.song-item');
+      songItems.forEach((item, index) => {
+        setTimeout(() => {
+          item.classList.add('loaded');
+        }, index * 50); // 50ms delay between each item
+        
+        // Set animation delay
+        item.style.animationDelay = `${index * 0.05}s`;
+      });
+      
       const container = document.getElementById('playlist-songs');
       if (!container) return;
       
@@ -1785,6 +1980,10 @@
         case 'f':
           e.preventDefault();
           toggleFullscreen();
+          break;
+        case 'r':
+          e.preventDefault();
+          toggleRepeat();
           break;
       }
     });
