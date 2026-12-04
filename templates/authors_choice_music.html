@@ -191,6 +191,98 @@
       display: flex;
       gap: 0.75rem;
       align-items: center;
+      position: relative;
+    }
+    
+    .menu-btn {
+      background: rgba(255,255,255,0.12);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1.5rem;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 300;
+      font-family: Arial, sans-serif;
+      line-height: 1;
+      z-index: 102;
+    }
+    
+    .menu-btn:hover {
+      background: rgba(255,255,255,0.2);
+      border-color: rgba(255,255,255,0.3);
+      transform: scale(1.1);
+    }
+    
+    .menu-btn.active {
+      background: rgba(255,255,255,0.25);
+      transform: rotate(90deg);
+    }
+    
+    .menu-icon {
+      font-size: 1.8rem;
+      font-weight: 600;
+      letter-spacing: -2px;
+    }
+    
+    /* Dropdown Menu */
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+      right: 0;
+      background: rgba(0,0,0,0.95);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      padding: 0.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      z-index: 101;
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      min-width: 150px;
+    }
+    
+    .dropdown-menu.open {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    
+    .dropdown-item {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+      font-weight: 500;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: inherit;
+    }
+    
+    .dropdown-item:hover {
+      background: rgba(255,255,255,0.15);
+      border-color: rgba(255,255,255,0.3);
+      transform: translateX(5px);
+    }
+    
+    .dropdown-item span {
+      font-size: 1.1rem;
     }
     
     .player-title {
@@ -241,98 +333,7 @@
       font-family: Arial, sans-serif;
       letter-spacing: 2px;
     }
-    
-    /* Lock Overlay */
-    .lock-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.3);
-      backdrop-filter: blur(5px);
-      z-index: 999;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      cursor: pointer;
-    }
-    
-    .lock-overlay.active {
-      display: flex;
-    }
-    
-    .lock-message {
-      background: rgba(0,0,0,0.8);
-      padding: 2rem 3rem;
-      border-radius: 20px;
-      border: 2px solid rgba(255,255,255,0.2);
-      text-align: center;
-      animation: pulse 2s ease-in-out infinite;
-    }
-    
-    .lock-icon {
-      font-size: 3rem;
-      margin-bottom: 1rem;
-      display: block;
-    }
-    
-    .lock-text {
-      font-size: 1.2rem;
-      font-weight: 500;
-      margin-bottom: 0.5rem;
-    }
-    
-    .lock-hint {
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-    
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.7; }
-    }
-    
-    .lock-btn {
-      position: fixed;
-      top: 2rem;
-      right: 2rem;
-      background: rgba(255,255,255,0.12);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.2);
-      color: #fff;
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      cursor: pointer;
-      font-size: 1.2rem;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      transition: all 0.3s;
-    }
-    
-    .lock-btn:hover {
-      background: rgba(255,255,255,0.2);
-      transform: scale(1.1);
-    }
-    
-    /* Fullscreen mode styles */
-    body.fullscreen-mode .lock-btn {
-      display: flex;
-    }
-    
-    body.fullscreen-mode .player-header {
-      display: none;
-    }
-    
-    body.fullscreen-mode .playlist-toggle {
-      display: none;
-    }
-    
-    body.fullscreen-mode .player-content {
-      padding: 1rem;
-    }
-    
+
     .video-wrapper {
       flex: 1;
       display: flex;
@@ -818,12 +819,6 @@
         flex: 1;
       }
       
-      .lock-btn {
-        width: 44px;
-        height: 44px;
-        font-size: 1.1rem;
-      }
-      
       .lock-message {
         padding: 1.5rem 2rem;
       }
@@ -957,24 +952,6 @@
         width: 40px;
         height: 40px;
         font-size: 1rem;
-      }
-      
-      .lock-message {
-        padding: 1.2rem 1.5rem;
-        border-radius: 15px;
-      }
-      
-      .lock-icon {
-        font-size: 2rem;
-        margin-bottom: 0.75rem;
-      }
-      
-      .lock-text {
-        font-size: 1rem;
-      }
-      
-      .lock-hint {
-        font-size: 0.85rem;
       }
       
       .video-wrapper {
@@ -1182,20 +1159,6 @@
   <div class="player-container">
     <div class="player-blur-bg" id="blur-bg"></div>
     
-    <!-- Lock Button (visible only in fullscreen) -->
-    <button class="lock-btn" id="lock-btn" onclick="toggleLock()" aria-label="Toggle lock">
-      <span id="lock-icon">●</span>
-    </button>
-    
-    <!-- Lock Overlay -->
-    <div class="lock-overlay" id="lock-overlay" onclick="unlockScreen()">
-      <div class="lock-message">
-        <span class="lock-icon">◉</span>
-        <div class="lock-text">Screen Locked</div>
-        <div class="lock-hint">Tap anywhere to unlock</div>
-      </div>
-    </div>
-    
     <div class="player-content">
       <div class="player-header">
         <div class="header-left">
@@ -1203,8 +1166,21 @@
           <div class="player-subtitle">Author's Music Collection</div>
         </div>
         <div class="header-right">
-          <button class="playlist-btn" onclick="togglePlaylist()" aria-label="Toggle playlist">|||</button>
-          <a href="/authors_choice" class="back-btn">Back</a>
+          <button class="menu-btn" onclick="toggleMenu()" id="menu-btn" aria-label="Toggle menu">
+            <span class="menu-icon">⋮</span>
+          </button>
+          <!-- Dropdown Menu -->
+          <div class="dropdown-menu" id="dropdown-menu">
+            <button class="dropdown-item" onclick="togglePlaylist(); toggleMenu();" aria-label="Open playlist">
+              <span>|||</span> Playlist
+            </button>
+            <button class="dropdown-item" onclick="toggleFullscreen(); toggleMenu();" aria-label="Toggle fullscreen">
+              <span id="fs-icon">[ ]</span> Fullscreen
+            </button>
+            <a href="/authors_choice" class="dropdown-item" aria-label="Back to author's choice">
+              <span>←</span> Back
+            </a>
+          </div>
         </div>
       </div>
       
@@ -1288,7 +1264,6 @@
     let currentIndex = 0;
     let player;
     let isPlaying = false;
-    let isLocked = false;
     let isFullscreen = false;
     
     // YouTube IFrame API
@@ -1515,6 +1490,49 @@
         togglePlaylist();
       }
     }
+    
+    function toggleMenu() {
+      const menu = document.getElementById('dropdown-menu');
+      const btn = document.getElementById('menu-btn');
+      menu.classList.toggle('open');
+      btn.classList.toggle('active');
+    }
+    
+    function toggleFullscreen() {
+      const elem = document.documentElement;
+      const icon = document.getElementById('fs-icon');
+      
+      if (!document.fullscreenElement) {
+        if (elem.requestFullscreen) {
+          elem.requestFullscreen();
+        } else if (elem.webkitRequestFullscreen) {
+          elem.webkitRequestFullscreen();
+        } else if (elem.msRequestFullscreen) {
+          elem.msRequestFullscreen();
+        }
+        icon.textContent = '[x]';
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        } else if (document.msExitFullscreen) {
+          document.msExitFullscreen();
+        }
+        icon.textContent = '[ ]';
+      }
+    }
+    
+    // Close menu when clicking outside
+    document.addEventListener('click', (e) => {
+      const menu = document.getElementById('dropdown-menu');
+      const btn = document.getElementById('menu-btn');
+      
+      if (!menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+        menu.classList.remove('open');
+        btn.classList.remove('active');
+      }
+    });
     
     function togglePlaylist() {
       document.getElementById('playlist-panel').classList.toggle('open');
@@ -1764,112 +1782,7 @@
     });
     {% endif %}
     
-    // Keyboard shortcuts
-    document.addEventListener('keydown', (e) => {
-      // Don't trigger if user is typing in an input
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      
-      // Don't trigger if screen is locked
-      if (isLocked) return;
-      
-      switch(e.key) {
-        case ' ':
-        case 'k':
-          e.preventDefault();
-          togglePlay();
-          break;
-        case 'ArrowRight':
-        case 'n':
-          e.preventDefault();
-          nextSong();
-          break;
-        case 'ArrowLeft':
-        case 'p':
-          e.preventDefault();
-          prevSong();
-          break;
-        case 'l':
-          e.preventDefault();
-          togglePlaylist();
-          break;
-        case 'f':
-          e.preventDefault();
-          toggleFullscreen();
-          break;
-      }
-    });
     
-    // Fullscreen functionality
-    function toggleFullscreen() {
-      const elem = document.documentElement;
-      
-      if (!document.fullscreenElement) {
-        // Enter fullscreen
-        if (elem.requestFullscreen) {
-          elem.requestFullscreen();
-        } else if (elem.webkitRequestFullscreen) {
-          elem.webkitRequestFullscreen();
-        } else if (elem.msRequestFullscreen) {
-          elem.msRequestFullscreen();
-        }
-        isFullscreen = true;
-        document.body.classList.add('fullscreen-mode');
-        document.getElementById('fullscreen-icon').textContent = '[x]';
-      } else {
-        // Exit fullscreen
-        if (document.exitFullscreen) {
-          document.exitFullscreen();
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        } else if (document.msExitFullscreen) {
-          document.msExitFullscreen();
-        }
-        isFullscreen = false;
-        isLocked = false;
-        document.body.classList.remove('fullscreen-mode');
-        document.getElementById('lock-overlay').classList.remove('active');
-        document.getElementById('lock-icon').textContent = '●';
-        document.getElementById('fullscreen-icon').textContent = '[ ]';
-      }
-    }
-    
-    // Listen for fullscreen changes
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-    document.addEventListener('msfullscreenchange', handleFullscreenChange);
-    
-    function handleFullscreenChange() {
-      if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
-        isFullscreen = false;
-        isLocked = false;
-        document.body.classList.remove('fullscreen-mode');
-        document.getElementById('lock-overlay').classList.remove('active');
-        document.getElementById('lock-icon').textContent = '●';
-      }
-    }
-    
-    // Lock functionality
-    function toggleLock() {
-      if (!isFullscreen) return;
-      
-      isLocked = !isLocked;
-      
-      if (isLocked) {
-        document.getElementById('lock-overlay').classList.add('active');
-        document.getElementById('lock-icon').textContent = '◉';
-      } else {
-        document.getElementById('lock-overlay').classList.remove('active');
-        document.getElementById('lock-icon').textContent = '●';
-      }
-    }
-    
-    function unlockScreen() {
-      if (isLocked) {
-        isLocked = false;
-        document.getElementById('lock-overlay').classList.remove('active');
-        document.getElementById('lock-icon').textContent = '●';
-      }
-    }
   </script>
 </body>
 </html>
