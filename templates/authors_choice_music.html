@@ -189,13 +189,6 @@
       flex: 1;
     }
     
-    .header-right {
-      display: flex;
-      gap: 0.75rem;
-      align-items: center;
-      position: relative;
-    }
-    
     .menu-btn {
       background: rgba(255,255,255,0.15);
       backdrop-filter: blur(10px);
@@ -215,7 +208,9 @@
       line-height: 1;
       z-index: 102;
       box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      position: relative;
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
     }
     
     .menu-btn:hover {
@@ -237,9 +232,9 @@
     
     /* Dropdown Menu */
     .dropdown-menu {
-      position: absolute;
-      top: calc(100% + 0.5rem);
-      right: 0;
+      position: fixed;
+      top: calc(1rem + 48px + 0.5rem);
+      right: 1rem;
       background: rgba(0,0,0,0.95);
       backdrop-filter: blur(20px);
       border: 1px solid rgba(255,255,255,0.2);
@@ -370,10 +365,12 @@
       justify-content: center;
       align-items: center;
       gap: 1.5rem;
-      padding: 1rem 0 1.5rem 0;
       flex-shrink: 0;
-      margin-top: auto;
-      margin-bottom: 1rem;
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
     }
     
     .control-btn {
@@ -810,8 +807,7 @@
       }
       
       .controls {
-        padding: 0.75rem 0 1.5rem 0;
-        margin-bottom: 1rem;
+        bottom: 100px;
       }
       
       .player-header {
@@ -866,7 +862,7 @@
       
       .controls {
         gap: 1rem;
-        padding: 1rem 0;
+        bottom: 100px;
       }
       
       .control-btn {
@@ -935,6 +931,7 @@
       {% endif %}
     }
     
+    /* Small mobile devices (361px - 480px) */
     @media (max-width: 480px) {
       .player-content {
         padding: 0.75rem 0.75rem 0 0.75rem;
@@ -942,6 +939,7 @@
       
       .player-header {
         padding: 0.5rem 0;
+        margin-bottom: 0.5rem;
       }
       
       .menu-btn {
@@ -951,82 +949,72 @@
         border-width: 2px;
         background: rgba(255,255,255,0.25);
         box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+        top: 0.75rem;
+        right: 0.75rem;
       }
       
-      .controls {
-        padding: 0.5rem 0 2rem 0;
-        margin-bottom: 0.5rem;
-      }
-      
-      .player-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.75rem;
-      }
-      
-      .header-left {
-        width: 100%;
-      }
-      
-      .header-right {
-        width: 100%;
-        gap: 0.5rem;
+      .dropdown-menu {
+        top: calc(0.75rem + 42px + 0.5rem);
+        right: 0.75rem;
       }
       
       .player-title {
-        font-size: 1rem;
+        font-size: 1.05rem;
         line-height: 1.3;
       }
       
       .player-subtitle {
-        font-size: 0.75rem;
-      }
-      
-      .back-btn, .fullscreen-btn, .playlist-btn {
-        flex: 1;
-        text-align: center;
-        padding: 0.6rem;
-        font-size: 0.85rem;
-      }
-      
-      .lock-btn {
-        top: 1rem;
-        right: 1rem;
-        width: 40px;
-        height: 40px;
-        font-size: 1rem;
+        font-size: 0.8rem;
       }
       
       .video-wrapper {
         margin-bottom: 1rem;
+        padding: 0.5rem 0;
       }
       
       #player {
-        border-radius: 50%;
-        width: 50vh;
-        height: 50vh;
-        max-width: 350px;
-        max-height: 350px;
+        width: 85vw;
+        height: 28vh;
+        max-width: 380px;
+        max-height: 230px;
       }
       
       .controls {
         gap: 0.75rem;
-        padding: 0.75rem 0;
+        bottom: 100px;
       }
       
       .control-btn {
-        width: 44px;
-        height: 44px;
+        width: 42px;
+        height: 42px;
         font-size: 1rem;
         flex-shrink: 0;
       }
       
       .control-btn.play {
-        width: 56px;
-        height: 56px;
-        font-size: 1.3rem;
-        margin-top: 0;
-        margin-bottom: 0;
+        width: 54px;
+        height: 54px;
+        font-size: 1.25rem;
+      }
+      
+      .mini-controls {
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+      }
+      
+      .repeat-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 0.9rem;
+      }
+      
+      .dropdown-menu {
+        min-width: 140px;
+      }
+      
+      .dropdown-item {
+        padding: 0.65rem 0.85rem;
+        font-size: 0.875rem;
       }
       
       .playlist-toggle {
@@ -1111,32 +1099,88 @@
       {% endif %}
     }
     
+    /* Extra small devices (320px - 360px) */
     @media (max-width: 360px) {
+      .player-content {
+        padding: 0.5rem 0.5rem 0 0.5rem;
+      }
+      
       .player-title {
-        font-size: 0.95rem;
+        font-size: 0.9rem;
+      }
+      
+      .player-subtitle {
+        font-size: 0.7rem;
+      }
+      
+      .menu-btn {
+        width: 38px;
+        height: 38px;
+        font-size: 1.1rem;
+        top: 0.5rem;
+        right: 0.5rem;
+      }
+      
+      .video-wrapper {
+        margin-bottom: 0.75rem;
+        padding: 0.25rem 0;
+      }
+      
+      #player {
+        width: 82vw;
+        height: 26vh;
+        max-width: 320px;
+        max-height: 200px;
+      }
+      
+      .controls {
+        padding: 0.5rem 0 1.75rem 0;
+        gap: 0.5rem;
+        bottom: 80px;
       }
       
       .control-btn {
-        width: 40px;
-        height: 40px;
-        font-size: 0.95rem;
+        width: 38px;
+        height: 38px;
+        font-size: 0.9rem;
         flex-shrink: 0;
       }
       
       .control-btn.play {
-        width: 52px;
-        height: 52px;
-        font-size: 1.2rem;
+        width: 50px;
+        height: 50px;
+        font-size: 1.1rem;
         margin-top: 0;
         margin-bottom: 0;
       }
       
+      .mini-controls {
+        gap: 0.5rem;
+      }
+      
+      .repeat-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 0.85rem;
+      }
+      
       .song-item {
-        padding: 0.8rem;
+        padding: 0.75rem;
       }
       
       .song-name {
-        font-size: 0.8rem;
+        font-size: 0.75rem;
+      }
+      
+      .dropdown-menu {
+        min-width: 130px;
+        top: calc(0.5rem + 38px + 0.5rem);
+        right: 0.5rem;
+      }
+      
+      .dropdown-item {
+        padding: 0.6rem 0.8rem;
+        font-size: 0.85rem;
       }
     }
     
@@ -1166,6 +1210,13 @@
         width: 36px;
         height: 36px;
         font-size: 1.1rem;
+        top: 0.25rem;
+        right: 0.5rem;
+      }
+      
+      .dropdown-menu {
+        top: calc(0.25rem + 36px + 0.5rem);
+        right: 0.5rem;
       }
       
       .video-wrapper {
@@ -1182,8 +1233,7 @@
       .controls {
         padding: 0.5rem 0 1rem 0;
         gap: 0.75rem;
-        margin-top: 0;
-        margin-bottom: 0.5rem;
+        bottom: 60px;
       }
       
       .control-btn {
@@ -1226,23 +1276,24 @@
           <div class="player-title" id="current-title">Select a song</div>
           <div class="player-subtitle">Author's Music Collection</div>
         </div>
-        <div class="header-right">
-          <button class="menu-btn" onclick="toggleMenu()" id="menu-btn" aria-label="Toggle menu">
-            <span class="menu-icon">⋮</span>
-          </button>
-          <!-- Dropdown Menu -->
-          <div class="dropdown-menu" id="dropdown-menu">
-            <button class="dropdown-item" onclick="togglePlaylist(); toggleMenu();" aria-label="Open playlist">
-              <span>|||</span> Playlist
-            </button>
-            <button class="dropdown-item" onclick="toggleFullscreen(); toggleMenu();" aria-label="Toggle fullscreen">
-              <span id="fs-icon">[ ]</span> Fullscreen
-            </button>
-            <a href="/authors_choice" class="dropdown-item" aria-label="Back to author's choice">
-              <span>←</span> Back
-            </a>
-          </div>
-        </div>
+      </div>
+      
+      <!-- Fixed Menu Button -->
+      <button class="menu-btn" onclick="toggleMenu()" id="menu-btn" aria-label="Toggle menu">
+        <span class="menu-icon">⋮</span>
+      </button>
+      
+      <!-- Dropdown Menu -->
+      <div class="dropdown-menu" id="dropdown-menu">
+        <button class="dropdown-item" onclick="togglePlaylist(); toggleMenu();" aria-label="Open playlist">
+          <span>|||</span> Playlist
+        </button>
+        <button class="dropdown-item" onclick="toggleFullscreen(); toggleMenu();" aria-label="Toggle fullscreen">
+          <span id="fs-icon">[ ]</span> Fullscreen
+        </button>
+        <a href="/authors_choice" class="dropdown-item" aria-label="Back to author's choice">
+          <span>←</span> Back
+        </a>
       </div>
       
       <div class="video-wrapper">
