@@ -916,8 +916,41 @@
         el.classList.toggle('active', i === index);
       });
       
-      // Search YouTube and play
-      searchAndPlay(song.name);
+      // Check if we have cached video_id
+      if (song.video_id) {
+        console.log('Using cached video ID:', song.video_id);
+        playVideo(song.video_id);
+      } else {
+        console.log('No cached video ID, trying to cache:', song.name);
+        // Try to cache and play
+        cacheAndPlay(song._id, song.name);
+      }
+    }
+    
+    function cacheAndPlay(songId, songName) {
+      // Try to get and cache video ID
+      fetch(`/api/authors_choice_music/cache_video/${songId}`, {
+        method: 'POST'
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (data.video_id) {
+            console.log('Got video ID:', data.video_id, 'Cached:', data.cached);
+            // Update songs array with cached video_id
+            const song = songs.find(s => s._id === songId);
+            if (song) {
+              song.video_id = data.video_id;
+            }
+            playVideo(data.video_id);
+          } else {
+            console.log('Could not get video ID, using fallback');
+            playWithDirectEmbed(songName);
+          }
+        })
+        .catch(err => {
+          console.error('Cache request failed:', err);
+          playWithDirectEmbed(songName);
+        });
     }
     
     function searchAndPlay(query) {
@@ -963,30 +996,25 @@
     function playWithDirectEmbed(query) {
       console.log('Using direct embed for:', query);
       
-      // Use YouTube's search URL directly embedded
-      // This creates a search results embed that auto-plays first result
-      const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query + ' official audio')}`;
+      // Since API quota is exhausted, we'll use a workaround:
+      // Create a YouTube search URL and display a message
+      const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
       
-      // Create iframe manually to bypass API
-      if (player && player.destroy) {
-        player.destroy();
-      }
-      
-      const playerDiv = document.getElementById('player');
-      playerDiv.innerHTML = `
-        <iframe 
-          width="100%" 
-          height="100%" 
-          src="https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(query)}&autoplay=1"
-          frameborder="0" 
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-          allowfullscreen
-          style="border-radius: 12px;">
-        </iframe>
+      // For now, show message and provide link
+      document.getElementById('current-title').innerHTML = `
+        <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;">
+          <span>${query}</span>
+          <a href="${searchUrl}" target="_blank" style="color:#fff;text-decoration:underline;font-size:0.85rem;">
+            Open in YouTube
+          </a>
+        </div>
       `;
       
-      isPlaying = true;
-      document.getElementById('play-btn').textContent = '⏸';
+      // Auto-skip after 5 seconds
+      setTimeout(() => {
+        nextSong();
+      }, 5000);
+      
       updateBlurBackgroundGeneric();
     }
     
