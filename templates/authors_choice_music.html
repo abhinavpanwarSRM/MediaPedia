@@ -232,8 +232,6 @@
       font-weight: 600;
       letter-spacing: -2px;
     }
-    
-    /* Control Bar */
     .control-bar {
       position: fixed;
       top: 5.5rem;
@@ -325,10 +323,7 @@
       text-align: center;
     }
     
-    .back-btn, .fullscreen-btn {
-      /* Styles moved to .bar-btn */
-    }
-    
+
     /* Lock Overlay */
     .lock-overlay {
       position: fixed;
@@ -593,10 +588,7 @@
       transform: scale(1.15);
     }
     
-    .playlist-toggle {
-      /* Moved to control bar */
-    }
-    
+
     .playlist-panel {
       position: fixed;
       right: -450px;
@@ -1039,11 +1031,7 @@
       .player-subtitle {
         font-size: 0.8rem;
       }
-      
-      .back-btn, .fullscreen-btn {
-        /* Removed - now in control bar */
-      }
-      
+
       .lock-btn {
         width: 44px;
         height: 44px;
@@ -1393,6 +1381,12 @@
     
     /* Landscape orientation on mobile */
     @media (max-height: 500px) and (orientation: landscape) {
+      .player-content {
+        padding: 0.5rem;
+        padding-top: 3.5rem;
+        justify-content: center;
+      }
+      
       .player-header {
         margin-bottom: 0.5rem;
       }
@@ -1410,7 +1404,8 @@
       }
       
       #player {
-        max-height: 60vh;
+        max-height: 50vh;
+        max-width: 50vh;
       }
       
       .controls {
@@ -1429,6 +1424,10 @@
         height: 50px;
         margin-top: 0;
         margin-bottom: 0;
+      }
+      
+      .control-bar {
+        top: 3rem;
       }
     }
     
@@ -2089,7 +2088,7 @@
         const id = row.dataset.id;
         row.dataset.index = index;
         const indexEl = row.querySelector('.song-index');
-        indexEl.textContent = `#${index + 1}`;
+        indexEl.textContent = `Track ${index + 1}`;
         
         // Send position update to server
         fetch(`/api/authors_choice_music/${id}`, {
@@ -2215,6 +2214,10 @@
         case 'r':
           e.preventDefault();
           toggleRepeat();
+          break;
+        case 'm':
+          e.preventDefault();
+          toggleMenu();
           break;
       }
     });
