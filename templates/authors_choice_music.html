@@ -26,6 +26,10 @@
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       overflow: hidden; 
       height: 100vh;
+      width: 100vw;
+      margin: 0;
+      padding: 0;
+      position: fixed;
       transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     }
     
@@ -106,6 +110,9 @@
       flex-direction: column;
       background: #000;
       animation: fadeIn 0.8s ease-out;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
     }
     
     /* Enhanced blur background matching immersive theater settings */
@@ -159,18 +166,21 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      padding: 2rem;
+      padding: 1rem;
       max-width: 1800px;
       margin: 0 auto;
       width: 100%;
+      height: 100%;
+      overflow: hidden;
     }
     
     .player-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 1rem 0;
-      margin-bottom: 2rem;
+      padding: 0.5rem 0;
+      margin-bottom: 1rem;
+      flex-shrink: 0;
     }
     
     .header-left {
@@ -197,7 +207,7 @@
       font-weight: 400;
     }
     
-    .back-btn, .fullscreen-btn {
+    .back-btn, .fullscreen-btn, .playlist-btn {
       background: rgba(255,255,255,0.12);
       backdrop-filter: blur(10px);
       border: 1px solid rgba(255,255,255,0.2);
@@ -214,20 +224,22 @@
       gap: 0.5rem;
     }
     
-    .back-btn:hover, .fullscreen-btn:hover {
+    .back-btn:hover, .fullscreen-btn:hover, .playlist-btn:hover {
       background: rgba(255,255,255,0.2);
       border-color: rgba(255,255,255,0.3);
       transform: translateY(-2px);
       box-shadow: 0 8px 20px rgba(255,255,255,0.1);
     }
     
-    .back-btn:active, .fullscreen-btn:active {
+    .back-btn:active, .fullscreen-btn:active, .playlist-btn:active {
       transform: translateY(0px);
       transition: all 0.1s ease;
     }
     
-    .fullscreen-btn {
+    .fullscreen-btn, .playlist-btn {
       padding: 0.7rem 1.2rem;
+      font-family: Arial, sans-serif;
+      letter-spacing: 2px;
     }
     
     /* Lock Overlay */
@@ -327,14 +339,15 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      margin-bottom: 2rem;
+      margin-bottom: 1rem;
+      min-height: 0;
     }
     
     #player {
-      width: 70vh;
-      height: 70vh;
-      max-width: 700px;
-      max-height: 700px;
+      width: min(70vh, 70vw);
+      height: min(70vh, 70vw);
+      max-width: 600px;
+      max-height: 600px;
       border-radius: 50%;
       overflow: hidden;
       box-shadow: 0 30px 90px rgba(0,0,0,0.9);
@@ -351,7 +364,8 @@
       justify-content: center;
       align-items: center;
       gap: 1.5rem;
-      padding: 1.5rem 0;
+      padding: 1rem 0 0.5rem 0;
+      flex-shrink: 0;
     }
     
     .control-btn {
@@ -798,7 +812,7 @@
         font-size: 0.8rem;
       }
       
-      .back-btn, .fullscreen-btn {
+      .back-btn, .fullscreen-btn, .playlist-btn {
         padding: 0.6rem 1.2rem;
         font-size: 0.85rem;
         flex: 1;
@@ -930,7 +944,7 @@
         font-size: 0.75rem;
       }
       
-      .back-btn, .fullscreen-btn {
+      .back-btn, .fullscreen-btn, .playlist-btn {
         flex: 1;
         text-align: center;
         padding: 0.6rem;
@@ -1189,9 +1203,7 @@
           <div class="player-subtitle">Author's Music Collection</div>
         </div>
         <div class="header-right">
-          <button class="fullscreen-btn" onclick="toggleFullscreen()" id="fullscreen-btn" aria-label="Toggle fullscreen">
-            <span id="fullscreen-icon">[ ]</span>
-          </button>
+          <button class="playlist-btn" onclick="togglePlaylist()" aria-label="Toggle playlist">|||</button>
           <a href="/authors_choice" class="back-btn">Back</a>
         </div>
       </div>
@@ -1207,8 +1219,6 @@
       </div>
     </div>
   </div>
-  
-  <button class="playlist-toggle" onclick="togglePlaylist()" aria-label="Toggle playlist">|||</button>
   
   <div class="playlist-panel" id="playlist-panel">
     <div class="playlist-header">
