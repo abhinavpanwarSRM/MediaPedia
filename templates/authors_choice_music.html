@@ -166,7 +166,7 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      padding: 1rem;
+      padding: 1rem 1rem 0 1rem;
       max-width: 1800px;
       margin: 0 auto;
       width: 100%;
@@ -340,8 +340,9 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      margin-bottom: 1rem;
+      margin-bottom: 1.5rem;
       min-height: 0;
+      padding: 0.5rem 0;
     }
     
     #player {
@@ -365,8 +366,10 @@
       justify-content: center;
       align-items: center;
       gap: 1.5rem;
-      padding: 1rem 0 0.5rem 0;
+      padding: 1rem 0 1.5rem 0;
       flex-shrink: 0;
+      margin-top: auto;
+      margin-bottom: 1rem;
     }
     
     .control-btn {
@@ -786,7 +789,12 @@
     
     @media (max-width: 768px) {
       .player-content {
-        padding: 1rem;
+        padding: 1rem 1rem 0 1rem;
+      }
+      
+      .controls {
+        padding: 0.75rem 0 1.5rem 0;
+        margin-bottom: 1rem;
       }
       
       .player-header {
@@ -912,7 +920,12 @@
     
     @media (max-width: 480px) {
       .player-content {
-        padding: 0.75rem;
+        padding: 0.75rem 0.75rem 0 0.75rem;
+      }
+      
+      .controls {
+        padding: 0.5rem 0 2rem 0;
+        margin-bottom: 0.5rem;
       }
       
       .player-header {
@@ -1099,12 +1112,18 @@
     
     /* Landscape orientation on mobile */
     @media (max-height: 500px) and (orientation: landscape) {
+      .player-content {
+        padding: 0.5rem;
+        gap: 0.5rem;
+      }
+      
       .player-header {
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.25rem;
+        padding: 0.25rem 0;
       }
       
       .player-title {
-        font-size: 0.95rem;
+        font-size: 0.85rem;
       }
       
       .player-subtitle {
@@ -1112,16 +1131,20 @@
       }
       
       .video-wrapper {
-        margin-bottom: 0.5rem;
+        margin-bottom: 1rem;
+        padding: 0.5rem 0;
+        flex: 0 1 auto;
       }
       
       #player {
-        max-height: 60vh;
+        width: min(75vw, 400px);
+        height: min(30vh, 240px);
       }
       
       .controls {
-        padding: 0.5rem 0;
+        padding: 0.75rem 0 0.5rem 0;
         gap: 0.75rem;
+        margin-top: 0.5rem;
       }
       
       .control-btn {
@@ -1133,8 +1156,6 @@
       .control-btn.play {
         width: 50px;
         height: 50px;
-        margin-top: 0;
-        margin-bottom: 0;
       }
     }
     
