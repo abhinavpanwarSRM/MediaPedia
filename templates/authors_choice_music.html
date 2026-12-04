@@ -281,22 +281,25 @@
     /* Dropdown Menu */
     .dropdown-menu {
       position: fixed;
-      top: calc(1rem + 48px + 0.5rem);
+      top: calc(1rem + 48px);
       right: 1rem;
       background: rgba(0,0,0,0.95);
       backdrop-filter: blur(20px);
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 12px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top: none;
+      border-radius: 0 0 24px 24px;
       padding: 0.5rem;
+      padding-top: 0.75rem;
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: 0.5rem;
       z-index: 101;
       opacity: 0;
-      transform: translateY(-10px);
+      transform: translateY(-20px);
       pointer-events: none;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      min-width: 150px;
+      width: 48px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
     }
     
     .dropdown-menu.open {
@@ -309,27 +312,30 @@
       background: rgba(255,255,255,0.05);
       border: 1px solid rgba(255,255,255,0.1);
       color: #fff;
-      padding: 0.75rem 1rem;
+      padding: 0.75rem;
       border-radius: 8px;
       cursor: pointer;
-      font-size: 0.9rem;
+      font-size: 1.2rem;
       transition: all 0.2s;
       font-weight: 500;
       text-decoration: none;
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      justify-content: center;
       font-family: inherit;
+      width: 100%;
+      height: 44px;
+      line-height: 1;
     }
     
     .dropdown-item:hover {
       background: rgba(255,255,255,0.15);
       border-color: rgba(255,255,255,0.3);
-      transform: translateX(5px);
+      transform: scale(1.05);
     }
     
     .dropdown-item span {
-      font-size: 1.1rem;
+      font-size: 1.2rem;
     }
     
     .player-title {
@@ -393,10 +399,10 @@
     }
     
     #player {
-      width: min(70vh, 70vw);
-      height: min(70vh, 70vw);
-      max-width: 600px;
-      max-height: 600px;
+      width: min(85vh, 85vw);
+      height: min(85vh, 85vw);
+      max-width: 750px;
+      max-height: 750px;
       border-radius: 50%;
       overflow: hidden;
       box-shadow: 
@@ -431,16 +437,7 @@
     }
     
     .controls {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 1.5rem;
-      flex-shrink: 0;
-      position: fixed;
-      bottom: 100px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 50;
+      display: none; /* Hidden - controls now in menu */
     }
     
     .control-btn {
@@ -849,10 +846,10 @@
       }
       
       #player {
-        width: min(60vh, 60vw);
-        height: min(60vh, 60vw);
-        max-width: 500px;
-        max-height: 500px;
+        width: min(75vh, 75vw);
+        height: min(75vh, 75vw);
+        max-width: 650px;
+        max-height: 650px;
         border-radius: 50%;
       }
       
@@ -879,9 +876,7 @@
         background: rgba(255,255,255,0.2);
       }
       
-      .controls {
-        bottom: 100px;
-      }
+      /* Controls hidden - removed styles */
       
       .player-header {
         margin-bottom: 1rem;
@@ -927,16 +922,13 @@
       
       #player {
         border-radius: 50%;
-        width: min(55vh, 55vw);
-        height: min(55vh, 55vw);
-        max-width: 450px;
-        max-height: 450px;
+        width: min(70vh, 70vw);
+        height: min(70vh, 70vw);
+        max-width: 600px;
+        max-height: 600px;
       }
       
-      .controls {
-        gap: 1rem;
-        bottom: 100px;
-      }
+      /* Controls hidden - removed styles */
       
       .control-btn {
         width: 48px;
@@ -1027,8 +1019,9 @@
       }
       
       .dropdown-menu {
-        top: calc(0.75rem + 42px + 0.5rem);
+        top: calc(0.75rem + 42px);
         right: 0.75rem;
+        width: 42px;
       }
       
       .player-title {
@@ -1045,17 +1038,14 @@
       }
       
       #player {
-        width: min(50vh, 70vw);
-        height: min(50vh, 70vw);
-        max-width: 380px;
-        max-height: 380px;
+        width: min(65vh, 80vw);
+        height: min(65vh, 80vw);
+        max-width: 500px;
+        max-height: 500px;
         border-radius: 50%;
       }
       
-      .controls {
-        gap: 0.75rem;
-        bottom: 100px;
-      }
+      /* Controls hidden - removed styles */
       
       .control-btn {
         width: 42px;
@@ -1082,7 +1072,7 @@
       }
       
       .dropdown-menu {
-        min-width: 140px;
+        /* Width inherited from base style */
       }
       
       .dropdown-item {
@@ -1199,18 +1189,14 @@
       }
       
       #player {
-        width: min(45vh, 65vw);
-        height: min(45vh, 65vw);
-        max-width: 320px;
-        max-height: 320px;
+        width: min(60vh, 75vw);
+        height: min(60vh, 75vw);
+        max-width: 420px;
+        max-height: 420px;
         border-radius: 50%;
       }
       
-      .controls {
-        padding: 0.5rem 0 1.75rem 0;
-        gap: 0.5rem;
-        bottom: 80px;
-      }
+      /* Controls hidden - removed styles */
       
       .control-btn {
         width: 38px;
@@ -1246,9 +1232,9 @@
       }
       
       .dropdown-menu {
-        min-width: 130px;
-        top: calc(0.5rem + 38px + 0.5rem);
+        top: calc(0.5rem + 38px);
         right: 0.5rem;
+        width: 38px;
       }
       
       .dropdown-item {
@@ -1288,8 +1274,9 @@
       }
       
       .dropdown-menu {
-        top: calc(0.25rem + 36px + 0.5rem);
+        top: calc(0.25rem + 36px);
         right: 0.5rem;
+        width: 36px;
       }
       
       .video-wrapper {
@@ -1297,18 +1284,14 @@
       }
       
       #player {
-        width: min(50vh, 50vw);
-        height: min(50vh, 50vw);
-        max-width: 280px;
-        max-height: 280px;
+        width: min(60vh, 65vw);
+        height: min(60vh, 65vw);
+        max-width: 350px;
+        max-height: 350px;
         border-radius: 50%;
       }
       
-      .controls {
-        padding: 0.5rem 0 1rem 0;
-        gap: 0.75rem;
-        bottom: 60px;
-      }
+      /* Controls hidden - removed styles */
       
       .control-btn {
         width: 36px;
@@ -1360,23 +1343,23 @@
       <!-- Dropdown Menu -->
       <div class="dropdown-menu" id="dropdown-menu">
         <button class="dropdown-item" onclick="prevSong(); toggleMenu();" aria-label="Previous song">
-          <span>‹</span> Previous
+          ‹
         </button>
         <button class="dropdown-item" onclick="togglePlay(); toggleMenu();" aria-label="Play or pause" id="menu-play-btn">
-          <span id="menu-play-icon">▶</span> Play
+          <span id="menu-play-icon">▶</span>
         </button>
         <button class="dropdown-item" onclick="nextSong(); toggleMenu();" aria-label="Next song">
-          <span>›</span> Next
+          ›
         </button>
         <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 0.25rem 0;"></div>
         <button class="dropdown-item" onclick="togglePlaylist(); toggleMenu();" aria-label="Open playlist">
-          <span>|||</span> Playlist
+          |||
         </button>
         <button class="dropdown-item" onclick="toggleFullscreen(); toggleMenu();" aria-label="Toggle fullscreen">
-          <span id="fs-icon">[ ]</span> Fullscreen
+          <span id="fs-icon">[ ]</span>
         </button>
         <a href="/authors_choice" class="dropdown-item" aria-label="Back to author's choice">
-          <span>←</span> Back
+          ←
         </a>
       </div>
       
@@ -1657,20 +1640,16 @@
       } else if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
         document.getElementById('play-btn').innerHTML = '&#10074;&#10074;'; // ||
-        const menuPlayBtn = document.getElementById('menu-play-btn');
         const menuPlayIcon = document.getElementById('menu-play-icon');
-        if (menuPlayBtn && menuPlayIcon) {
+        if (menuPlayIcon) {
           menuPlayIcon.innerHTML = '||';
-          menuPlayBtn.childNodes[1].textContent = ' Pause';
         }
       } else if (event.data === YT.PlayerState.PAUSED) {
         isPlaying = false;
         document.getElementById('play-btn').innerHTML = '&#9658;'; // ▶
-        const menuPlayBtn = document.getElementById('menu-play-btn');
         const menuPlayIcon = document.getElementById('menu-play-icon');
-        if (menuPlayBtn && menuPlayIcon) {
+        if (menuPlayIcon) {
           menuPlayIcon.innerHTML = '▶';
-          menuPlayBtn.childNodes[1].textContent = ' Play';
         }
       }
     }
