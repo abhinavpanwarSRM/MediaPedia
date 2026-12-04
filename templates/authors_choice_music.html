@@ -289,6 +289,63 @@
       padding: 1rem;
     }
     
+    .search-bar {
+      padding: 1rem;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: relative;
+    }
+    
+    .search-input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text);
+      padding: 0.8rem 2.5rem 0.8rem 1rem;
+      border-radius: 25px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      transition: all 0.3s;
+    }
+    
+    .search-input:focus {
+      outline: none;
+      border-color: rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.08);
+    }
+    
+    .search-input::placeholder {
+      color: var(--muted);
+      opacity: 0.6;
+    }
+    
+    .clear-search {
+      position: absolute;
+      right: 1.5rem;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255,255,255,0.1);
+      border: none;
+      color: var(--muted);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    
+    .clear-search:hover {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+    }
+    
+    .clear-search.visible {
+      display: flex;
+    }
+    
     .playlist-songs::-webkit-scrollbar {
       width: 8px;
     }
@@ -576,6 +633,15 @@
         font-size: 1.1rem;
       }
       
+      .search-bar {
+        padding: 0.75rem;
+      }
+      
+      .search-input {
+        padding: 0.7rem 0.9rem;
+        font-size: 0.85rem;
+      }
+      
       .song-item {
         padding: 1rem;
       }
@@ -669,6 +735,15 @@
       
       .playlist-header h3 {
         font-size: 1rem;
+      }
+      
+      .search-bar {
+        padding: 0.6rem;
+      }
+      
+      .search-input {
+        padding: 0.6rem 0.8rem;
+        font-size: 0.8rem;
       }
       
       .close-btn {
@@ -842,6 +917,18 @@
     <div class="playlist-header">
       <h3>Playlist ({{ songs|length }})</h3>
       <button class="close-btn" onclick="togglePlaylist()" aria-label="Close playlist">×</button>
+    </div>
+    
+    <div class="search-bar">
+      <input 
+        type="text" 
+        class="search-input" 
+        id="song-search" 
+        placeholder="Search songs..." 
+        oninput="filterSongs(this.value)"
+        aria-label="Search songs"
+      />
+      <button class="clear-search" id="clear-search" onclick="clearSearch()" aria-label="Clear search">×</button>
     </div>
     
     <div class="playlist-songs" id="playlist-songs">
@@ -1119,6 +1206,48 @@
     
     function togglePlaylist() {
       document.getElementById('playlist-panel').classList.toggle('open');
+    }
+    
+    function filterSongs(query) {
+      const searchTerm = query.toLowerCase().trim();
+      const songItems = document.querySelectorAll('.song-item');
+      const clearBtn = document.getElementById('clear-search');
+      let visibleCount = 0;
+      
+      // Show/hide clear button
+      if (query) {
+        clearBtn.classList.add('visible');
+      } else {
+        clearBtn.classList.remove('visible');
+      }
+      
+      songItems.forEach(item => {
+        const songName = item.querySelector('.song-name')?.textContent.toLowerCase() || '';
+        const songInput = item.querySelector('.song-name-input')?.value.toLowerCase() || '';
+        const matches = songName.includes(searchTerm) || songInput.includes(searchTerm);
+        
+        if (matches) {
+          item.style.display = 'flex';
+          visibleCount++;
+        } else {
+          item.style.display = 'none';
+        }
+      });
+      
+      // Update playlist header count
+      const header = document.querySelector('.playlist-header h3');
+      if (searchTerm) {
+        header.textContent = `Playlist (${visibleCount} of {{ songs|length }})`;
+      } else {
+        header.textContent = `Playlist ({{ songs|length }})`;
+      }
+    }
+    
+    function clearSearch() {
+      const searchInput = document.getElementById('song-search');
+      searchInput.value = '';
+      filterSongs('');
+      searchInput.focus();
     }
     
     // Admin functions
