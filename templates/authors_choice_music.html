@@ -334,14 +334,14 @@
     }
 
     .video-wrapper {
-      flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
-      position: relative;
-      margin-bottom: 1.5rem;
-      min-height: 0;
-      padding: 0.5rem 0;
+      position: fixed;
+      top: 55vh;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
     }
     
     #player {
@@ -779,8 +779,11 @@
       }
       
       #player {
-        max-width: 100%;
-        border-radius: 10px;
+        width: min(60vh, 60vw);
+        height: min(60vh, 60vw);
+        max-width: 500px;
+        max-height: 500px;
+        border-radius: 50%;
       }
       
       .playlist-panel {
@@ -854,10 +857,10 @@
       
       #player {
         border-radius: 50%;
-        width: 60vh;
-        height: 60vh;
-        max-width: 500px;
-        max-height: 500px;
+        width: min(55vh, 55vw);
+        height: min(55vh, 55vw);
+        max-width: 450px;
+        max-height: 450px;
       }
       
       .controls {
@@ -968,15 +971,15 @@
       }
       
       .video-wrapper {
-        margin-bottom: 1rem;
-        padding: 0.5rem 0;
+        /* Fixed centered positioning */
       }
       
       #player {
-        width: 85vw;
-        height: 28vh;
+        width: min(50vh, 70vw);
+        height: min(50vh, 70vw);
         max-width: 380px;
-        max-height: 230px;
+        max-height: 380px;
+        border-radius: 50%;
       }
       
       .controls {
@@ -1122,15 +1125,15 @@
       }
       
       .video-wrapper {
-        margin-bottom: 0.75rem;
-        padding: 0.25rem 0;
+        /* Fixed centered positioning */
       }
       
       #player {
-        width: 82vw;
-        height: 26vh;
+        width: min(45vh, 65vw);
+        height: min(45vh, 65vw);
         max-width: 320px;
-        max-height: 200px;
+        max-height: 320px;
+        border-radius: 50%;
       }
       
       .controls {
@@ -1220,14 +1223,15 @@
       }
       
       .video-wrapper {
-        margin-bottom: 0.5rem;
-        padding: 0.25rem 0;
-        flex: 0 1 auto;
+        /* Fixed centered positioning */
       }
       
       #player {
-        width: min(60vw, 350px);
-        height: min(45vh, 200px);
+        width: min(50vh, 50vw);
+        height: min(50vh, 50vw);
+        max-width: 280px;
+        max-height: 280px;
+        border-radius: 50%;
       }
       
       .controls {
@@ -1285,6 +1289,16 @@
       
       <!-- Dropdown Menu -->
       <div class="dropdown-menu" id="dropdown-menu">
+        <button class="dropdown-item" onclick="prevSong(); toggleMenu();" aria-label="Previous song">
+          <span>‹</span> Previous
+        </button>
+        <button class="dropdown-item" onclick="togglePlay(); toggleMenu();" aria-label="Play or pause" id="menu-play-btn">
+          <span id="menu-play-icon">▶</span> Play
+        </button>
+        <button class="dropdown-item" onclick="nextSong(); toggleMenu();" aria-label="Next song">
+          <span>›</span> Next
+        </button>
+        <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 0.25rem 0;"></div>
         <button class="dropdown-item" onclick="togglePlaylist(); toggleMenu();" aria-label="Open playlist">
           <span>|||</span> Playlist
         </button>
@@ -1573,9 +1587,21 @@
       } else if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
         document.getElementById('play-btn').innerHTML = '&#10074;&#10074;'; // ||
+        const menuPlayBtn = document.getElementById('menu-play-btn');
+        const menuPlayIcon = document.getElementById('menu-play-icon');
+        if (menuPlayBtn && menuPlayIcon) {
+          menuPlayIcon.innerHTML = '||';
+          menuPlayBtn.childNodes[1].textContent = ' Pause';
+        }
       } else if (event.data === YT.PlayerState.PAUSED) {
         isPlaying = false;
         document.getElementById('play-btn').innerHTML = '&#9658;'; // ▶
+        const menuPlayBtn = document.getElementById('menu-play-btn');
+        const menuPlayIcon = document.getElementById('menu-play-icon');
+        if (menuPlayBtn && menuPlayIcon) {
+          menuPlayIcon.innerHTML = '▶';
+          menuPlayBtn.childNodes[1].textContent = ' Play';
+        }
       }
     }
     
