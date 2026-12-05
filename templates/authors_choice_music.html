@@ -299,7 +299,7 @@
         max-width: 100%;
         height: 55vh;
         min-height: 300px;
-        overflow: visible;
+        overflow: hidden;
       }
 
       .song-list {
@@ -384,7 +384,6 @@
         width: 100%;
         height: 44px;
         padding: 0 1rem 0 2.75rem;
-        /* single definition — no duplicate */
         background: var(--bg);
         border: 1px solid var(--border);
         border-radius: 8px;
@@ -458,14 +457,6 @@
 
       .edit-mode .drag-handle {
         display: block;
-      }
-
-      .song-item .number {
-        width: 1.5rem;
-        text-align: center;
-        font-size: 0.75rem;
-        opacity: 0.5;
-        flex-shrink: 0;
       }
 
       .edit-mode .song-item .number {
@@ -597,14 +588,17 @@
 
       /* ── RESPONSIVE ── */
 
-      /* Base = mobile (< 480px): tightest layout */
-      .player-container { padding: 0.75rem; gap: 0.75rem; }
-      .player-title { font-size: 1.2rem; }
-      .player-subtitle { font-size: 0.75rem; }
-      .song-item .number { display: none; }
-      .song-item .thumbnail { width: 52px; height: 30px; }
-      .player-controls { gap: 0.35rem; }
-      .control-btn { width: 38px; height: 38px; }
+      /* Mobile only (< 480px): tightest layout */
+      @media (max-width: 479px) {
+        .player-container { padding: 0.75rem; gap: 0.75rem; }
+        .player-title { font-size: 1.2rem; }
+        .player-subtitle { font-size: 0.75rem; }
+        .song-item .number { display: none; }
+        .song-item .thumbnail { width: 52px; height: 30px; }
+        .player-controls { gap: 0.35rem; }
+        .control-btn { width: 38px; height: 38px; }
+        .playlist-section { height: 55vh; min-height: 280px; }
+      }
 
       /* Small phones and up (480px+) */
       @media (min-width: 480px) {
@@ -640,9 +634,9 @@
           height: calc(100vh - 120px);
           gap: 1.5rem;
         }
-        .video-section { height: 100%; overflow: hidden; }
+        .video-section { height: 100%; }
         .video-wrapper { aspect-ratio: unset; flex: 1; }
-        .playlist-section { height: 100%; min-height: 0; max-height: 100%; overflow: visible; }
+        .playlist-section { height: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
         .player-title { font-size: 2rem; }
         .song-details .title { font-size: 1.5rem; white-space: normal; }
         .vinyl-icon { width: 48px; height: 48px; }
