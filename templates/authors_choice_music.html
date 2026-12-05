@@ -299,7 +299,67 @@
         max-width: 100%;
         height: 55vh;
         min-height: 300px;
+        overflow: visible;
+      }
+
+      .song-list {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        margin: 0 -0.5rem;
+        padding: 0 0.5rem;
+        min-height: 0;
+      }
+
+      .song-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.5rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.2s;
+        min-height: 52px;
+        margin-bottom: 0.25rem;
+      }
+
+      .song-item:hover {
+        background: var(--accent);
+      }
+
+      .song-item.active {
+        background: var(--text);
+        color: var(--bg);
+      }
+
+      .song-item .number {
+        width: 1.5rem;
+        text-align: center;
+        font-size: 0.75rem;
+        opacity: 0.5;
+        flex-shrink: 0;
+      }
+
+      .song-item .thumbnail {
+        width: 72px;
+        height: 40px;
+        object-fit: cover;
+        border-radius: 4px;
+        flex-shrink: 0;
+      }
+
+      .song-item .info {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .song-item .info .name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
         overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 0.125rem;
       }
 
       .playlist-header {
@@ -580,9 +640,9 @@
           height: calc(100vh - 120px);
           gap: 1.5rem;
         }
-        .video-section { height: 100%; }
+        .video-section { height: 100%; overflow: hidden; }
         .video-wrapper { aspect-ratio: unset; flex: 1; }
-        .playlist-section { height: 100%; min-height: 0; max-height: 100%; }
+        .playlist-section { height: 100%; min-height: 0; max-height: 100%; overflow: visible; }
         .player-title { font-size: 2rem; }
         .song-details .title { font-size: 1.5rem; white-space: normal; }
         .vinyl-icon { width: 48px; height: 48px; }
