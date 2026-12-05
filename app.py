@@ -1270,6 +1270,8 @@ def update_author_song(song_id):
     update_fields = {}
     if 'name' in data:
         update_fields['name'] = data['name']
+        # Clear cached video_id when name changes so it fetches new video
+        update_fields['video_id'] = None
     if 'position' in data:
         update_fields['position'] = data['position']
     
