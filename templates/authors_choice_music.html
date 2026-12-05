@@ -1,1555 +1,1651 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon" />
-  <title>Author's Music Collection</title>
-  <style>
-    :root {
-      --bg: hsl(0, 0%, 4%);
-      --bg-secondary: hsl(0, 0%, 8%);
-      --text: hsl(0, 0%, 100%);
-      --text-muted: hsl(0, 0%, 60%);
-      --border: hsl(0, 0%, 20%);
-      --accent: hsl(0, 0%, 15%);
-      --radius: 12px;
-    }
-    
-    * { 
-      box-sizing: border-box; 
-      margin: 0; 
-      padding: 0; 
-    }
-    
-    html {
-      overflow-x: hidden;
-      max-width: 100vw;
-    }
-    
-    body { 
-      background: var(--bg);
-      color: var(--text); 
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      position: relative;
-      overflow-x: hidden;
-      max-width: 100vw;
-      width: 100%;
-    }
-    
-    /* Dynamic Ambient Background */
-    .ambient-bg {
-      position: fixed;
-      inset: -10%;
-      z-index: -1;
-      background: var(--bg);
-      transition: opacity 1s ease;
-    }
-    
-    .ambient-bg::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background-image: var(--ambient-gradient);
-      background-size: 150% 150%;
-      background-position: center;
-      filter: blur(130px);
-      opacity: 0;
-      animation: ambientPulse 20s ease-in-out infinite;
-      transition: opacity 1.5s ease;
-    }
-    
-    .ambient-bg.active::before {
-      opacity: 0.6;
-    }
-    
-    @keyframes ambientPulse {
-      0%, 100% {
-        transform: scale(1) translate(0, 0);
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="icon"
+      href="{{ url_for('static', filename='favicon.png') }}"
+      type="image/x-icon"
+    />
+    <title>Author's Music Collection</title>
+    <style>
+      :root {
+        --bg: hsl(0, 0%, 4%);
+        --bg-secondary: hsl(0, 0%, 8%);
+        --text: hsl(0, 0%, 100%);
+        --text-muted: hsl(0, 0%, 60%);
+        --border: hsl(0, 0%, 20%);
+        --accent: hsl(0, 0%, 15%);
+        --radius: 12px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        overflow-x: hidden;
+        max-width: 100vw;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        position: relative;
+        overflow-x: hidden;
+        max-width: 100vw;
+        width: 100%;
+      }
+
+      /* Dynamic Ambient Background */
+      .ambient-bg {
+        position: fixed;
+        inset: -10%;
+        z-index: -1;
+        background: var(--bg);
+        transition: opacity 1s ease;
+      }
+
+      .ambient-bg::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: var(--ambient-gradient);
+        background-size: 150% 150%;
+        background-position: center;
+        filter: blur(130px);
+        opacity: 0;
+        animation: ambientPulse 20s ease-in-out infinite;
+        transition: opacity 1.5s ease;
+      }
+
+      .ambient-bg.active::before {
         opacity: 0.6;
       }
-      25% {
-        transform: scale(1.1) translate(2%, 2%);
-        opacity: 0.7;
-      }
-      50% {
-        transform: scale(1.05) translate(-2%, 2%);
-        opacity: 0.65;
-      }
-      75% {
-        transform: scale(1.08) translate(-1%, -2%);
-        opacity: 0.7;
-      }
-    }
-    
-    /* Gradient overlay for depth */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(ellipse at 50% 20%, transparent 0%, rgba(0,0,0,0.3) 70%, var(--bg) 100%);
-      pointer-events: none;
-      z-index: 0;
-    }
-    
-    /* Vignette effect */
-    body::after {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.4) 100%);
-      pointer-events: none;
-      z-index: 0;
-    }
-    
-    .player-container {
-      display: grid;
-      grid-template-columns: 1fr;
-      grid-template-rows: auto 1fr;
-      background: transparent;
-      max-width: 1400px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 1.5rem;
-      gap: 1.5rem;
-      min-height: 100vh;
-      position: relative;
-      z-index: 1;
-      box-sizing: border-box;
-    }
-    
-    .player-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 10;
-    }
-    
-    .header-left {}
-    
-    .player-title {
-      font-size: 2rem;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      word-break: break-word;
-      overflow-wrap: break-word;
-    }
-    
-    .player-subtitle {
-      font-size: 0.875rem;
-      color: var(--text-muted);
-      margin-top: 0.25rem;
-    }
-    
-    .player-content {
-      display: grid;
-      grid-template-columns: 1.6fr 1fr;
-      gap: 1.5rem;
-      height: calc(100vh - 180px);
-      width: 100%;
-      max-width: 100%;
-    }
-    
-    /* Video Section */
-    .video-section {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      min-width: 0;
-      max-width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-    
-    .video-wrapper {
-      position: relative;
-      width: 100%;
-      flex: 1;
-      min-height: 0;
-      border-radius: 8px;
-      overflow: hidden;
-      background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    
-    #player {
-      width: 100%;
-      height: 100%;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    
-    .video-info {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-    }
-    
-    .vinyl-icon {
-      width: 48px;
-      height: 48px;
-      flex-shrink: 0;
-    }
-    
-    .song-details {
-      min-width: 0;
-      flex: 1;
-    }
-    
-    .song-details .label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      margin-bottom: 0.25rem;
-    }
-    
-    .song-details .title {
-      font-size: 1.5rem;
-      font-weight: 800;
-      line-height: 1.2;
-      margin-bottom: 0.25rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      word-break: break-word;
-    }
-    
-    .song-details .artist {
-      color: var(--text-muted);
-      font-size: 0.875rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    
-    .player-controls {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      justify-content: center;
-    }
-    
-    .control-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      transition: all 0.2s;
-      flex-shrink: 0;
-    }
-    
-    .control-btn:hover {
-      background: var(--accent);
-      border-color: var(--border);
-    }
-    
-    .control-btn.play {
-      width: 44px;
-      height: 44px;
-      background: var(--text);
-      color: var(--bg);
-      border: none;
-    }
-    
-    .control-btn.play:hover {
-      transform: scale(1.05);
-    }
-    
 
-    
-    /* Playlist Section */
-    .playlist-section {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      max-height: calc(100vh - 180px);
-    }
-    
-    .playlist-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 1rem;
-    }
-    
-    .playlist-header h2 {
-      font-size: 1.5rem;
-      font-weight: 800;
-      margin: 0;
-    }
-    
-    .search-box {
-      position: relative;
-      margin-bottom: 1rem;
-    }
-    
-    .search-box input {
-      width: 100%;
-      height: 44px;
-      padding: 0 1rem 0 2.5rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text);
-      font-size: 0.875rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    
-    .search-box input:focus {
-      border-color: var(--text);
-    }
-    
-    .search-box::before {
-      content: '🔍';
-      position: absolute;
-      left: 0.75rem;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: 1rem;
-      opacity: 0.5;
-      pointer-events: none;
-    }
-    
-    .song-list {
-      flex: 1;
-      overflow-y: auto;
-      margin: 0 -0.5rem;
-      padding: 0 0.5rem;
-    }
-    
-    .song-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.5rem;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background 0.2s;
-      min-height: 56px;
-      margin-bottom: 0.25rem;
-    }
-    
-    .song-item:hover {
-      background: var(--accent);
-    }
-    
-    .song-item.active {
-      background: var(--text);
-      color: var(--bg);
-    }
-    
-    .song-item .number {
-      width: 1.5rem;
-      text-align: center;
-      font-size: 0.75rem;
-      opacity: 0.5;
-      flex-shrink: 0;
-    }
-    
-    .song-item .thumbnail {
-      width: 72px;
-      height: 40px;
-      object-fit: cover;
-      border-radius: 4px;
-      flex-shrink: 0;
-    }
-    
-    .song-item .info {
-      min-width: 0;
-      flex: 1;
-    }
-    
-    .song-item .info .name {
-      font-size: 0.875rem;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 0.125rem;
-    }
-    
-    .playlist-section {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      max-width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-    
-    .playlist-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 1rem;
-    }
-    
-    .playlist-header h2 {
-      font-size: 1.5rem;
-      font-weight: 800;
-      margin: 0;
-    }
-    
-    .search-box {
-      position: relative;
-      margin-bottom: 1rem;
-    }
-    
-    .search-box input {
-      width: 100%;
-      height: 44px;
-      padding: 0 1rem 0 2.5rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text);
-      font-size: 0.875rem;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    
-    .search-box input:focus {
-      border-color: var(--text);
-    }
-    
-    .search-box::before {
-      content: '🔍';
-      position: absolute;
-      left: 0.75rem;
-      top: 50%;
-      transform: translateY(-50%);
-      font-size: 1rem;
-      opacity: 0.5;
-      pointer-events: none;
-    }
-    
-    .search-clear {
-      position: absolute;
-      right: 0.75rem;
-      top: 50%;
-      transform: translateY(-50%);
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      cursor: pointer;
-      font-size: 1.1rem;
-      display: none;
-    }
-    
-    .search-clear.visible {
-      display: block;
-    }
-    
-    .edit-mode-notice {
-      background: rgba(255, 193, 7, 0.1);
-      border: 1px solid rgba(255, 193, 7, 0.3);
-      color: #ffc107;
-      padding: 0.75rem;
-      margin-bottom: 1rem;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      display: none;
-    }
-    
-    .edit-mode .edit-mode-notice {
-      display: block;
-    }
-    
-    .song-list {
-      flex: 1;
-      overflow-y: auto;
-      margin: 0 -0.5rem;
-      padding: 0 0.5rem;
-    }
-    
-    .song-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.5rem;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background 0.2s;
-      min-height: 56px;
-      margin-bottom: 0.25rem;
-    }
-    
-    .song-item:hover {
-      background: var(--accent);
-    }
-    
-    .song-item.active {
-      background: var(--text);
-      color: var(--bg);
-    }
-    
-    .drag-handle {
-      cursor: grab;
-      color: var(--text-muted);
-      font-size: 1.2rem;
-      width: 1.5rem;
-      text-align: center;
-      flex-shrink: 0;
-      display: none;
-    }
-    
-    .edit-mode .drag-handle {
-      display: block;
-    }
-    
-    .song-item .number {
-      width: 1.5rem;
-      text-align: center;
-      font-size: 0.75rem;
-      opacity: 0.5;
-      flex-shrink: 0;
-    }
-    
-    .edit-mode .song-item .number {
-      display: none;
-    }
-    
-    .song-item .thumbnail {
-      width: 72px;
-      height: 40px;
-      object-fit: cover;
-      border-radius: 4px;
-      flex-shrink: 0;
-    }
-    
-    .song-item .info {
-      min-width: 0;
-      flex: 1;
-    }
-    
-    .song-item .info .name {
-      font-size: 0.875rem;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 0.125rem;
-    }
-    
-    .song-name-input {
-      width: 100%;
-      padding: 0.5rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      color: var(--text);
-      font-size: 0.875rem;
-      display: none;
-    }
-    
-    .edit-mode .song-item .info .name {
-      display: none;
-    }
-    
-    .edit-mode .song-name-input {
-      display: block;
-    }
-    
-    .song-item .info .artist {
-      font-size: 0.75rem;
-      opacity: 0.7;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    
-    .song-controls {
-      display: none;
-      gap: 0.5rem;
-      flex-shrink: 0;
-    }
-    
-    .edit-mode .song-controls {
-      display: flex;
-    }
-    
-    .icon-btn {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-      width: 32px;
-      height: 32px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-size: 0.9rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.2s;
-      flex-shrink: 0;
-    }
-    
-    .icon-btn:hover {
-      background: var(--accent);
-    }
-    
-    .icon-btn.danger:hover {
-      background: rgba(255, 71, 87, 0.2);
-      border-color: #ff4757;
-      color: #ff4757;
-    }
-    
-    .admin-controls {
-      padding-top: 1rem;
-      margin-top: 1rem;
-      border-top: 1px solid var(--border);
-      display: flex;
-      gap: 0.75rem;
-    }
-    
-    .admin-btn {
-      flex: 1;
-      padding: 0.75rem 1rem;
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.875rem;
-      transition: all 0.2s;
-    }
-    
-    .admin-btn:hover {
-      background: var(--accent);
-    }
-    
-    .admin-btn.primary {
-      background: var(--text);
-      color: var(--bg);
-      border-color: var(--text);
-    }
-    
-    .admin-btn.primary:hover {
-      opacity: 0.9;
-    }
-    
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 3rem 1.5rem;
-      text-align: center;
-      color: var(--text-muted);
-    }
-    
-    .empty-state-icon {
-      font-size: 3rem;
-      margin-bottom: 1rem;
-      opacity: 0.5;
-    }
-    
-    .empty-state-text {
-      font-size: 1rem;
-      margin-bottom: 0.5rem;
-    }
-    
-    .empty-state-subtext {
-      font-size: 0.875rem;
-      opacity: 0.7;
-    }
-    
-    /* ========================================
-       RESPONSIVE DESIGN
-       ======================================== */
-    
-    /* Laptops (1024px and above) - Side by side layout */
-    @media (min-width: 1024px) {
-      .player-content {
-        grid-template-columns: 1.6fr 1fr;
-        height: calc(100vh - 180px);
+      @keyframes ambientPulse {
+        0%,
+        100% {
+          transform: scale(1) translate(0, 0);
+          opacity: 0.6;
+        }
+        25% {
+          transform: scale(1.1) translate(2%, 2%);
+          opacity: 0.7;
+        }
+        50% {
+          transform: scale(1.05) translate(-2%, 2%);
+          opacity: 0.65;
+        }
+        75% {
+          transform: scale(1.08) translate(-1%, -2%);
+          opacity: 0.7;
+        }
       }
-      
-      .video-section,
-      .playlist-section {
-        height: 100%;
+
+      /* Gradient overlay for depth */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 20%,
+          transparent 0%,
+          rgba(0, 0, 0, 0.3) 70%,
+          var(--bg) 100%
+        );
+        pointer-events: none;
+        z-index: 0;
       }
-    }
-    
-    /* Tablets (768px - 1023px) - Stacked layout */
-    @media (max-width: 1023px) and (min-width: 768px) {
+
+      /* Vignette effect */
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at center,
+          transparent 30%,
+          rgba(0, 0, 0, 0.4) 100%
+        );
+        pointer-events: none;
+        z-index: 0;
+      }
+
       .player-container {
-        padding: 1.25rem;
-        gap: 1.25rem;
-      }
-      
-      .player-content {
+        display: grid;
         grid-template-columns: 1fr;
-        grid-template-rows: auto auto;
-        height: auto;
-        gap: 1.25rem;
+        grid-template-rows: auto 1fr;
+        background: transparent;
+        max-width: 1400px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 1.5rem;
+        gap: 1.5rem;
+        min-height: 100vh;
+        position: relative;
+        z-index: 1;
+        box-sizing: border-box;
       }
-      
-      .video-section {
-        height: auto;
-      }
-      
-      .video-wrapper {
-        aspect-ratio: 16 / 9;
-        flex: none;
-      }
-      
-      .playlist-section {
-        height: 50vh;
-        min-height: 400px;
-        max-height: 600px;
-      }
-      
-      .player-title {
-        font-size: 1.75rem;
-      }
-      
-      .song-details .title {
-        font-size: 1.375rem;
-      }
-    }
-    
-    /* Mobile (below 768px) - Stacked compact layout */
-    @media (max-width: 767px) {
-      .player-container {
-        padding: 1rem;
-        gap: 1rem;
-      }
-      
-      .player-content {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto;
-        height: auto;
-        gap: 1rem;
-      }
-      
+
       .player-header {
-        padding-bottom: 0.75rem;
-      }
-      
-      .player-title {
-        font-size: 1.5rem;
-      }
-      
-      .player-subtitle {
-        font-size: 0.75rem;
-      }
-      
-      .video-section {
-        padding: 0.875rem;
-        height: auto;
-      }
-      
-      .video-wrapper {
-        aspect-ratio: 16 / 9;
-        flex: none;
-      }
-      
-      .video-info {
-        gap: 0.75rem;
-      }
-      
-      .vinyl-icon {
-        width: 40px;
-        height: 40px;
-      }
-      
-      .song-details .label {
-        font-size: 0.7rem;
-      }
-      
-      .song-details .title {
-        font-size: 1.125rem;
-      }
-      
-      .song-details .artist {
-        font-size: 0.8125rem;
-      }
-      
-      .control-btn {
-        width: 40px;
-        height: 40px;
-      }
-      
-      .control-btn svg {
-        width: 18px;
-        height: 18px;
-      }
-      
-      .playlist-section {
-        padding: 0.875rem;
-        height: 45vh;
-        min-height: 350px;
-        max-height: 500px;
-      }
-      
-      .playlist-header h2 {
-        font-size: 1.25rem;
-      }
-      
-      .search-box input {
-        height: 40px;
-        font-size: 0.8125rem;
-      }
-      
-      .song-item {
-        gap: 0.5rem;
-        padding: 0.5rem;
-        min-height: 52px;
-      }
-      
-      .song-item .thumbnail {
-        width: 60px;
-        height: 34px;
-      }
-      
-      .song-item .info .name {
-        font-size: 0.8125rem;
-      }
-      
-      .song-item .info .artist {
-        font-size: 0.75rem;
-      }
-      
-      .icon-btn {
-        width: 30px;
-        height: 30px;
-        font-size: 0.85rem;
-      }
-      
-      .admin-btn {
-        padding: 0.65rem 0.875rem;
-        font-size: 0.8125rem;
-      }
-    }
-    
-    /* Small Mobile (below 480px) - Ultra compact */
-    @media (max-width: 479px) {
-      .player-container {
-        padding: 0.75rem;
-        gap: 0.75rem;
-      }
-      
-      .player-content {
-        gap: 0.75rem;
-      }
-      
-      .player-title {
-        font-size: 1.25rem;
-      }
-      
-      .video-section {
-        padding: 0.75rem;
-      }
-      
-      .video-info {
-        gap: 0.5rem;
-      }
-      
-      .vinyl-icon {
-        width: 36px;
-        height: 36px;
-      }
-      
-      .song-details .title {
-        font-size: 1rem;
-      }
-      
-      .song-details .artist {
-        font-size: 0.75rem;
-      }
-      
-      .control-btn {
-        width: 36px;
-        height: 36px;
-      }
-      
-      .control-btn svg {
-        width: 16px;
-        height: 16px;
-      }
-      
-      .playlist-section {
-        padding: 0.75rem;
-        height: 40vh;
-        min-height: 300px;
-        max-height: 400px;
-      }
-      
-      .playlist-header h2 {
-        font-size: 1.125rem;
-      }
-      
-      .search-box input {
-        height: 38px;
-        padding: 0 0.875rem 0 2.25rem;
-        font-size: 0.8125rem;
-      }
-      
-      .search-box::before {
-        left: 0.625rem;
-        font-size: 0.9rem;
-      }
-      
-      .song-item {
-        gap: 0.5rem;
-        padding: 0.5rem;
-        min-height: 48px;
-      }
-      
-      .song-item .number {
-        display: none;
-      }
-      
-      .song-item .thumbnail {
-        width: 48px;
-        height: 27px;
-      }
-      
-      .song-item .info .name {
-        font-size: 0.8rem;
-      }
-      
-      .song-item .info .artist {
-        font-size: 0.7rem;
-      }
-      
-      .drag-handle {
-        width: 1.25rem;
-        font-size: 1.1rem;
-      }
-      
-      .icon-btn {
-        width: 28px;
-        height: 28px;
-        font-size: 0.8rem;
-      }
-      
-      .admin-controls {
-        flex-direction: column;
-        gap: 0.5rem;
-        padding-top: 0.75rem;
-        margin-top: 0.75rem;
-      }
-      
-      .admin-btn {
-        padding: 0.625rem;
-        font-size: 0.8125rem;
-      }
-      
-      .edit-mode-notice {
-        padding: 0.625rem 0.75rem;
-        font-size: 0.75rem;
-      }
-    }
-    
-    /* Touch device optimizations */
-    @media (hover: none) and (pointer: coarse) {
-      .control-btn {
-        min-height: 44px;
-        min-width: 44px;
-      }
-      
-      .song-item {
-        min-height: 56px;
-      }
-    }
-  </style>
-</head>
-
-    /* Large desktops / ultrawide */
-    @media (min-width: 1600px) {
-      .player-container {
-        max-width: 1600px;
-        padding: 2rem;
-        gap: 2rem;
-      }
-      .player-title {
-        font-size: 2.5rem;
-      }
-      .player-content {
-        grid-template-columns: 1.8fr 1fr;
-        gap: 2rem;
-      }
-      .playlist-section {
-        max-height: calc(100vh - 200px);
-      }
-      .playlist-panel {
-        width: min(460px, 90vw);
-      }
-    }
-
-    /* Small laptops / large tablets landscape */
-    @media (max-width: 1200px) {
-      .player-content {
-        grid-template-columns: 1.4fr 1fr;
-        gap: 1.25rem;
-      }
-      .playlist-section {
-        max-height: calc(100vh - 160px);
-      }
-      .song-details .title {
-        font-size: 1.35rem;
-      }
-    }
-
-    /* Tablets landscape */
-    @media (max-width: 1024px) and (min-width: 769px) {
-      .player-container {
-        padding: 1.25rem;
-        gap: 1.25rem;
-      }
-      .player-title {
-        font-size: 1.75rem;
-      }
-      .player-content {
-        min-height: auto;
-        grid-template-rows: auto auto;
-      }
-      .playlist-section {
-        max-height: 340px;
-      }
-      .playlist-panel {
-        width: min(420px, 85vw);
-      }
-    }
-
-    /* Tablets portrait */
-    @media (max-width: 900px) and (min-width: 601px) {
-      .player-container {
-        padding: 1rem;
-        gap: 1rem;
-      }
-      .player-title {
-        font-size: 1.6rem;
-      }
-      .video-wrapper {
-        aspect-ratio: 16 / 9;
-      }
-      .playlist-section {
-        max-height: 300px;
-      }
-      .song-item .thumbnail {
-        width: 64px;
-        height: 36px;
-      }
-      .playlist-panel {
-        width: min(380px, 88vw);
-      }
-    }
-
-    /* Large phones landscape */
-    @media (max-width: 768px) and (orientation: landscape) {
-      .player-container {
-        padding: 0.75rem;
-        gap: 0.75rem;
-        min-height: auto;
-      }
-      .player-content {
-        min-height: auto;
-      }
-      .video-wrapper {
-        aspect-ratio: 16 / 9;
-        max-height: 55vh;
-      }
-      .playlist-section {
-        max-height: 240px;
-      }
-      .player-title {
-        font-size: 1.35rem;
-      }
-      .song-details .title {
-        font-size: 1.15rem;
-      }
-      .video-info {
-        gap: 0.75rem;
-      }
-      .vinyl-icon {
-        width: 36px;
-        height: 36px;
-      }
-    }
-
-    /* Phones (general) */
-    @media (max-width: 600px) {
-      .player-header {
-        gap: 0.75rem;
-      }
-      .player-title {
-        font-size: 1.35rem;
-        letter-spacing: -0.3px;
-      }
-      .player-subtitle {
-        font-size: 0.7rem;
-      }
-      .player-header .control-btn {
-        width: 40px;
-        height: 40px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0;
         flex-shrink: 0;
+        position: relative;
+        z-index: 10;
       }
-      .video-info {
-        gap: 0.75rem;
-      }
-      .vinyl-icon {
-        width: 36px;
-        height: 36px;
-      }
-      .song-details .label {
-        font-size: 0.65rem;
-      }
-      .song-details .title {
-        font-size: 1.15rem;
-      }
-      .song-details .artist {
-        font-size: 0.8rem;
-      }
-      .player-controls {
-        gap: 0.75rem;
-      }
-      .playlist-header h2 {
-        font-size: 1.25rem;
-      }
-      .search-box input {
-        height: 40px;
-        font-size: 0.8125rem;
-      }
-      .playlist-panel-header {
-        padding: 1.25rem;
-      }
-      .playlist-panel-header h3 {
-        font-size: 1.1rem;
-      }
-      .search-bar {
-        padding: 0.875rem 1.25rem;
-      }
-      .playlist-songs {
-        padding: 0.875rem;
-      }
-      .playlist-songs .song-item {
-        padding: 0.75rem;
-        gap: 0.625rem;
-      }
-      .admin-controls {
-        padding: 1.25rem;
-        gap: 0.5rem;
-      }
-      .admin-btn {
-        padding: 0.625rem 0.75rem;
-        font-size: 0.8125rem;
-      }
-      .playlist-toggle {
-        width: 52px;
-        height: 52px;
-        bottom: 1.25rem;
-        right: 1.25rem;
-      }
-    }
 
-    /* Small phones */
-    @media (max-width: 480px) {
-      .player-container {
-        padding: 0.625rem;
-        gap: 0.625rem;
+      .header-left {
       }
+
       .player-title {
-        font-size: 1.2rem;
+        font-size: 2rem;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        word-break: break-word;
+        overflow-wrap: break-word;
       }
+
       .player-subtitle {
-        font-size: 0.65rem;
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        margin-top: 0.25rem;
       }
-      .player-header .control-btn {
-        width: 36px;
-        height: 36px;
+
+      .player-content {
+        display: grid;
+        grid-template-columns: 1.6fr 1fr;
+        gap: 1.5rem;
+        height: calc(100vh - 180px);
+        width: 100%;
+        max-width: 100%;
       }
+
+      /* Video Section */
       .video-section {
-        padding: 0.625rem;
-        gap: 0.75rem;
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--radius);
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        min-width: 0;
+        max-width: 100%;
+        height: 100%;
+        overflow: hidden;
       }
+
+      .video-wrapper {
+        position: relative;
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #player {
+        width: 100%;
+        height: 100%;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
       .video-info {
-        gap: 0.625rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
       }
+
       .vinyl-icon {
-        width: 32px;
-        height: 32px;
-      }
-      .song-details .title {
-        font-size: 1.05rem;
-      }
-      .song-details .artist {
-        font-size: 0.75rem;
-      }
-      .player-controls {
-        gap: 0.625rem;
-      }
-      .control-btn,
-      .control-btn.play {
-        width: 34px;
-        height: 34px;
-      }
-      .control-btn svg,
-      .control-btn.play svg {
-        width: 16px;
-        height: 16px;
-      }
-      .playlist-section {
-        max-height: 220px;
-      }
-      .song-item {
-        gap: 0.5rem;
-        padding: 0.375rem;
-      }
-      .song-item .thumbnail {
-        width: 44px;
-        height: 25px;
-      }
-      .song-item .info .name {
-        font-size: 0.75rem;
-      }
-      .song-item .info .artist {
-        font-size: 0.65rem;
-      }
-      .playlist-toggle {
         width: 48px;
         height: 48px;
-        font-size: 1rem;
-        bottom: 1rem;
-        right: 1rem;
+        flex-shrink: 0;
       }
-      .playlist-panel-header {
-        padding: 1rem;
-      }
-      .playlist-panel-header h3 {
-        font-size: 1rem;
-      }
-      .search-bar {
-        padding: 0.75rem 1rem;
-      }
-      .search-input {
-        padding: 0.625rem;
-        font-size: 0.8125rem;
-      }
-      .playlist-songs {
-        padding: 0.75rem;
-      }
-      .playlist-songs .song-item {
-        padding: 0.625rem;
-        gap: 0.5rem;
-      }
-      .song-name {
-        font-size: 0.8125rem;
-      }
-      .song-name-input {
-        font-size: 0.8125rem;
-        padding: 0.375rem;
-      }
-      .song-index {
-        font-size: 0.6875rem;
-      }
-      .icon-btn {
-        width: 28px;
-        height: 28px;
-        font-size: 0.8rem;
-      }
-      .admin-controls {
-        padding: 1rem;
-      }
-      .admin-btn {
-        padding: 0.5rem 0.625rem;
-        font-size: 0.75rem;
-      }
-      .edit-mode-notice {
-        margin: 0.75rem 1rem 0;
-        padding: 0.625rem 0.75rem;
-        font-size: 0.75rem;
-      }
-    }
 
-    /* Extra small phones */
-    @media (max-width: 360px) {
-      .player-title {
-        font-size: 1.05rem;
+      .song-details {
+        min-width: 0;
+        flex: 1;
       }
+
+      .song-details .label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-muted);
+        margin-bottom: 0.25rem;
+      }
+
       .song-details .title {
-        font-size: 0.95rem;
+        font-size: 1.5rem;
+        font-weight: 800;
+        line-height: 1.2;
+        margin-bottom: 0.25rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        word-break: break-word;
       }
-      .control-btn,
-      .control-btn.play {
-        width: 32px;
-        height: 32px;
+
+      .song-details .artist {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
+
       .player-controls {
+        display: flex;
+        align-items: center;
         gap: 0.5rem;
+        justify-content: center;
       }
-      .song-item .thumbnail {
-        width: 40px;
-        height: 23px;
-      }
-      .playlist-toggle {
+
+      .control-btn {
         width: 44px;
         height: 44px;
-      }
-      .playlist-panel {
-        width: 100vw;
-      }
-    }
-
-    /* Very short viewports (e.g., phones in landscape, foldables) */
-    @media (max-height: 500px) and (orientation: landscape) {
-      .player-container {
-        min-height: auto;
-        padding: 0.625rem;
-        gap: 0.625rem;
-      }
-      .player-content {
-        min-height: auto;
-      }
-      .video-wrapper {
-        max-height: 50vh;
-      }
-      .playlist-section {
-        max-height: 180px;
-      }
-      .playlist-panel {
-        height: 100vh;
-      }
-    }
-
-    /* Foldables / narrow tall screens */
-    @media (max-width: 320px) {
-      .player-container {
-        padding: 0.5rem;
-      }
-      .player-title {
-        font-size: 0.95rem;
-      }
-      .player-subtitle {
-        font-size: 0.6rem;
-      }
-      .song-details .title {
-        font-size: 0.875rem;
-      }
-      .control-btn,
-      .control-btn.play {
-        width: 30px;
-        height: 30px;
-      }
-      .control-btn svg,
-      .control-btn.play svg {
-        width: 14px;
-        height: 14px;
-      }
-      .song-item .thumbnail {
-        width: 36px;
-        height: 20px;
-      }
-    }
-
-    /* Large touch devices (iPad Pro, etc.) */
-    @media (hover: none) and (pointer: coarse) and (min-width: 1025px) {
-      .control-btn {
-        min-width: 48px;
-        min-height: 48px;
-      }
-      .control-btn.play {
-        min-width: 48px;
-        min-height: 48px;
-      }
-      .song-item {
-        min-height: 60px;
-      }
-      .playlist-toggle {
-        min-width: 60px;
-        min-height: 60px;
-      }
-    }
-
-    /* Reduced motion preference */
-    @media (prefers-reduced-motion: reduce) {
-      .control-btn,
-      .playlist-toggle,
-      .playlist-panel,
-      .song-item,
-      .search-box input,
-      .search-input {
-        transition: none;
-      }
-      .control-btn.play:hover,
-      .playlist-toggle:hover {
-        transform: none;
-      }
-    }
-
-    /* Print */
-    @media print {
-      body::before,
-      .playlist-toggle,
-      .playlist-panel,
-      .player-controls,
-      .search-box,
-      .search-bar,
-      .admin-controls,
-      .edit-mode-notice {
-        display: none !important;
-      }
-      .player-container {
-        padding: 0;
-        gap: 0;
-        min-height: auto;
-      }
-      .player-content {
-        grid-template-columns: 1fr;
-        min-height: auto;
-      }
-      .video-section,
-      .playlist-section {
-        border: none;
+        border-radius: 50%;
+        border: 1px solid var(--border);
         background: transparent;
-        max-height: none;
+        color: var(--text);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: all 0.2s;
+        flex-shrink: 0;
       }
-      body {
-        background: #fff;
-        color: #000;
+
+      .control-btn:hover {
+        background: var(--accent);
+        border-color: var(--border);
       }
-    }
-  </style>
-</head>
-<body>
-  <!-- Ambient Background -->
-  <div class="ambient-bg" id="ambient-bg"></div>
-  
-  <div class="player-container">
-    <!-- Header -->
-    <div class="player-header">
-      <div class="header-left">
-        <div class="player-title" id="current-title">Author's Choice</div>
-        <div class="player-subtitle">Music Collection</div>
-      </div>
-      <a href="/authors_choice" class="control-btn" aria-label="Back to author's choice" style="text-decoration: none;">
-        ←
-      </a>
-    </div>
-    
-    <!-- Main Content Grid -->
-    <div class="player-content">
-      <!-- Video Section (Left) -->
-      <div class="video-section">
-        <div class="video-wrapper">
-          <div id="player"></div>
+
+      .control-btn.play {
+        width: 44px;
+        height: 44px;
+        background: var(--text);
+        color: var(--bg);
+        border: none;
+      }
+
+      .control-btn.play:hover {
+        transform: scale(1.05);
+      }
+
+      /* Playlist Section */
+      .playlist-section {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 180px);
+      }
+
+      .playlist-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+      }
+
+      .playlist-header h2 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        margin: 0;
+      }
+
+      .search-box {
+        position: relative;
+        margin-bottom: 1rem;
+      }
+
+      .search-box input {
+        width: 100%;
+        height: 44px;
+        padding: 0 1rem 0 2.5rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        font-size: 0.875rem;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+
+      .search-box input:focus {
+        border-color: var(--text);
+      }
+
+      .search-box::before {
+        content: "🔍";
+        position: absolute;
+        left: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 1rem;
+        opacity: 0.5;
+        pointer-events: none;
+      }
+
+      .song-list {
+        flex: 1;
+        overflow-y: auto;
+        margin: 0 -0.5rem;
+        padding: 0 0.5rem;
+      }
+
+      .song-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.5rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.2s;
+        min-height: 56px;
+        margin-bottom: 0.25rem;
+      }
+
+      .song-item:hover {
+        background: var(--accent);
+      }
+
+      .song-item.active {
+        background: var(--text);
+        color: var(--bg);
+      }
+
+      .song-item .number {
+        width: 1.5rem;
+        text-align: center;
+        font-size: 0.75rem;
+        opacity: 0.5;
+        flex-shrink: 0;
+      }
+
+      .song-item .thumbnail {
+        width: 72px;
+        height: 40px;
+        object-fit: cover;
+        border-radius: 4px;
+        flex-shrink: 0;
+      }
+
+      .song-item .info {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .song-item .info .name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 0.125rem;
+      }
+
+      .playlist-section {
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: var(--radius);
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        max-width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+
+      .playlist-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+      }
+
+      .playlist-header h2 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        margin: 0;
+      }
+
+      .search-box {
+        position: relative;
+        margin-bottom: 1rem;
+      }
+
+      .search-box input {
+        width: 100%;
+        height: 44px;
+        padding: 0 1rem 0 2.75rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        font-size: 0.875rem;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+
+      .search-box input:focus {
+        border-color: var(--text);
+      }
+
+      .search-box::before {
+        content: "";
+        position: absolute;
+        left: 0.875rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 18px;
+        height: 18px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.5)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        opacity: 0.7;
+        pointer-events: none;
+      }
+
+      .search-clear {
+        position: absolute;
+        right: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 1.1rem;
+        display: none;
+      }
+
+      .search-clear.visible {
+        display: block;
+      }
+
+      .edit-mode-notice {
+        background: rgba(255, 193, 7, 0.1);
+        border: 1px solid rgba(255, 193, 7, 0.3);
+        color: #ffc107;
+        padding: 0.75rem;
+        margin-bottom: 1rem;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        display: none;
+      }
+
+      .edit-mode .edit-mode-notice {
+        display: block;
+      }
+
+      .song-list {
+        flex: 1;
+        overflow-y: auto;
+        margin: 0 -0.5rem;
+        padding: 0 0.5rem;
+      }
+
+      .song-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.5rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.2s;
+        min-height: 56px;
+        margin-bottom: 0.25rem;
+      }
+
+      .song-item:hover {
+        background: var(--accent);
+      }
+
+      .song-item.active {
+        background: var(--text);
+        color: var(--bg);
+      }
+
+      .drag-handle {
+        cursor: grab;
+        color: var(--text-muted);
+        font-size: 1.2rem;
+        width: 1.5rem;
+        text-align: center;
+        flex-shrink: 0;
+        display: none;
+      }
+
+      .edit-mode .drag-handle {
+        display: block;
+      }
+
+      .song-item .number {
+        width: 1.5rem;
+        text-align: center;
+        font-size: 0.75rem;
+        opacity: 0.5;
+        flex-shrink: 0;
+      }
+
+      .edit-mode .song-item .number {
+        display: none;
+      }
+
+      .song-item .thumbnail {
+        width: 72px;
+        height: 40px;
+        object-fit: cover;
+        border-radius: 4px;
+        flex-shrink: 0;
+      }
+
+      .song-item .info {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .song-item .info .name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 0.125rem;
+      }
+
+      .song-name-input {
+        width: 100%;
+        padding: 0.5rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        color: var(--text);
+        font-size: 0.875rem;
+        display: none;
+      }
+
+      .edit-mode .song-item .info .name {
+        display: none;
+      }
+
+      .edit-mode .song-name-input {
+        display: block;
+      }
+
+      .song-item .info .artist {
+        font-size: 0.75rem;
+        opacity: 0.7;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .song-controls {
+        display: none;
+        gap: 0.5rem;
+        flex-shrink: 0;
+      }
+
+      .edit-mode .song-controls {
+        display: flex;
+      }
+
+      .icon-btn {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+        width: 32px;
+        height: 32px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        flex-shrink: 0;
+      }
+
+      .icon-btn:hover {
+        background: var(--accent);
+      }
+
+      .icon-btn.danger:hover {
+        background: rgba(255, 71, 87, 0.2);
+        border-color: #ff4757;
+        color: #ff4757;
+      }
+
+      .admin-controls {
+        padding-top: 1rem;
+        margin-top: 1rem;
+        border-top: 1px solid var(--border);
+        display: flex;
+        gap: 0.75rem;
+      }
+
+      .admin-btn {
+        flex: 1;
+        padding: 0.75rem 1rem;
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+      }
+
+      .admin-btn:hover {
+        background: var(--accent);
+      }
+
+      .admin-btn.primary {
+        background: var(--text);
+        color: var(--bg);
+        border-color: var(--text);
+      }
+
+      .admin-btn.primary:hover {
+        opacity: 0.9;
+      }
+
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 3rem 1.5rem;
+        text-align: center;
+        color: var(--text-muted);
+      }
+
+      .empty-state-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+      }
+
+      .empty-state-text {
+        font-size: 1rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .empty-state-subtext {
+        font-size: 0.875rem;
+        opacity: 0.7;
+      }
+
+      /* ========================================
+       RESPONSIVE DESIGN
+       ======================================== */
+
+      /* Laptops (1024px and above) - Side by side layout */
+      @media (min-width: 1024px) {
+        .player-content {
+          grid-template-columns: 1.6fr 1fr;
+          height: calc(100vh - 180px);
+        }
+
+        .video-section,
+        .playlist-section {
+          height: 100%;
+        }
+      }
+
+      /* Tablets (768px - 1023px) - Stacked layout */
+      @media (max-width: 1023px) and (min-width: 768px) {
+        .player-container {
+          padding: 1.25rem;
+          gap: 1.25rem;
+        }
+
+        .player-content {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto auto;
+          height: auto;
+          gap: 1.25rem;
+        }
+
+        .video-section {
+          height: auto;
+        }
+
+        .video-wrapper {
+          aspect-ratio: 16 / 9;
+          flex: none;
+        }
+
+        .playlist-section {
+          height: 50vh;
+          min-height: 400px;
+          max-height: 600px;
+        }
+
+        .player-title {
+          font-size: 1.75rem;
+        }
+
+        .song-details .title {
+          font-size: 1.375rem;
+        }
+      }
+
+      /* Mobile (below 768px) - Stacked compact layout */
+      @media (max-width: 767px) {
+        .player-container {
+          padding: 1rem;
+          gap: 1rem;
+        }
+
+        .player-content {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto auto;
+          height: auto;
+          gap: 1rem;
+        }
+
+        .player-header {
+          padding-bottom: 0.75rem;
+        }
+
+        .player-title {
+          font-size: 1.5rem;
+        }
+
+        .player-subtitle {
+          font-size: 0.75rem;
+        }
+
+        .video-section {
+          padding: 0.875rem;
+          height: auto;
+        }
+
+        .video-wrapper {
+          aspect-ratio: 16 / 9;
+          flex: none;
+        }
+
+        .video-info {
+          gap: 0.75rem;
+        }
+
+        .vinyl-icon {
+          width: 40px;
+          height: 40px;
+        }
+
+        .song-details .label {
+          font-size: 0.7rem;
+        }
+
+        .song-details .title {
+          font-size: 1.125rem;
+        }
+
+        .song-details .artist {
+          font-size: 0.8125rem;
+        }
+
+        .control-btn {
+          width: 40px;
+          height: 40px;
+        }
+
+        .control-btn svg {
+          width: 18px;
+          height: 18px;
+        }
+
+        .playlist-section {
+          padding: 0.875rem;
+          height: 45vh;
+          min-height: 350px;
+          max-height: 500px;
+        }
+
+        .playlist-header h2 {
+          font-size: 1.25rem;
+        }
+
+        .search-box input {
+          height: 40px;
+          font-size: 0.8125rem;
+        }
+
+        .song-item {
+          gap: 0.5rem;
+          padding: 0.5rem;
+          min-height: 52px;
+        }
+
+        .song-item .thumbnail {
+          width: 60px;
+          height: 34px;
+        }
+
+        .song-item .info .name {
+          font-size: 0.8125rem;
+        }
+
+        .song-item .info .artist {
+          font-size: 0.75rem;
+        }
+
+        .icon-btn {
+          width: 30px;
+          height: 30px;
+          font-size: 0.85rem;
+        }
+
+        .admin-btn {
+          padding: 0.65rem 0.875rem;
+          font-size: 0.8125rem;
+        }
+      }
+
+      /* Small Mobile (below 480px) - Ultra compact */
+      @media (max-width: 479px) {
+        .player-container {
+          padding: 0.75rem;
+          gap: 0.75rem;
+        }
+
+        .player-content {
+          gap: 0.75rem;
+        }
+
+        .player-title {
+          font-size: 1.25rem;
+        }
+
+        .video-section {
+          padding: 0.75rem;
+        }
+
+        .video-info {
+          gap: 0.5rem;
+        }
+
+        .vinyl-icon {
+          width: 36px;
+          height: 36px;
+        }
+
+        .song-details .title {
+          font-size: 1rem;
+        }
+
+        .song-details .artist {
+          font-size: 0.75rem;
+        }
+
+        .control-btn {
+          width: 36px;
+          height: 36px;
+        }
+
+        .control-btn svg {
+          width: 16px;
+          height: 16px;
+        }
+
+        .playlist-section {
+          padding: 0.75rem;
+          height: 40vh;
+          min-height: 300px;
+          max-height: 400px;
+        }
+
+        .playlist-header h2 {
+          font-size: 1.125rem;
+        }
+
+        .search-box input {
+          height: 38px;
+          padding: 0 0.875rem 0 2.25rem;
+          font-size: 0.8125rem;
+        }
+
+        .search-box::before {
+          left: 0.625rem;
+          font-size: 0.9rem;
+        }
+
+        .song-item {
+          gap: 0.5rem;
+          padding: 0.5rem;
+          min-height: 48px;
+        }
+
+        .song-item .number {
+          display: none;
+        }
+
+        .song-item .thumbnail {
+          width: 48px;
+          height: 27px;
+        }
+
+        .song-item .info .name {
+          font-size: 0.8rem;
+        }
+
+        .song-item .info .artist {
+          font-size: 0.7rem;
+        }
+
+        .drag-handle {
+          width: 1.25rem;
+          font-size: 1.1rem;
+        }
+
+        .icon-btn {
+          width: 28px;
+          height: 28px;
+          font-size: 0.8rem;
+        }
+
+        .admin-controls {
+          flex-direction: column;
+          gap: 0.5rem;
+          padding-top: 0.75rem;
+          margin-top: 0.75rem;
+        }
+
+        .admin-btn {
+          padding: 0.625rem;
+          font-size: 0.8125rem;
+        }
+
+        .edit-mode-notice {
+          padding: 0.625rem 0.75rem;
+          font-size: 0.75rem;
+        }
+      }
+
+      /* Touch device optimizations */
+      @media (hover: none) and (pointer: coarse) {
+        .control-btn {
+          min-height: 44px;
+          min-width: 44px;
+        }
+
+        .song-item {
+          min-height: 56px;
+        }
+      }
+
+      /* Large desktops / ultrawide */
+      @media (min-width: 1600px) {
+        .player-container {
+          max-width: 1600px;
+          padding: 2rem;
+          gap: 2rem;
+        }
+        .player-title {
+          font-size: 2.5rem;
+        }
+        .player-content {
+          grid-template-columns: 1.8fr 1fr;
+          gap: 2rem;
+        }
+        .playlist-section {
+          max-height: calc(100vh - 200px);
+        }
+        .playlist-panel {
+          width: min(460px, 90vw);
+        }
+      }
+
+      /* Small laptops / large tablets landscape */
+      @media (max-width: 1200px) {
+        .player-content {
+          grid-template-columns: 1.4fr 1fr;
+          gap: 1.25rem;
+        }
+        .playlist-section {
+          max-height: calc(100vh - 160px);
+        }
+        .song-details .title {
+          font-size: 1.35rem;
+        }
+      }
+
+      /* Tablets landscape */
+      @media (max-width: 1024px) and (min-width: 769px) {
+        .player-container {
+          padding: 1.25rem;
+          gap: 1.25rem;
+        }
+        .player-title {
+          font-size: 1.75rem;
+        }
+        .player-content {
+          min-height: auto;
+          grid-template-rows: auto auto;
+        }
+        .playlist-section {
+          max-height: 340px;
+        }
+        .playlist-panel {
+          width: min(420px, 85vw);
+        }
+      }
+
+      /* Tablets portrait */
+      @media (max-width: 900px) and (min-width: 601px) {
+        .player-container {
+          padding: 1rem;
+          gap: 1rem;
+        }
+        .player-title {
+          font-size: 1.6rem;
+        }
+        .video-wrapper {
+          aspect-ratio: 16 / 9;
+        }
+        .playlist-section {
+          max-height: 300px;
+        }
+        .song-item .thumbnail {
+          width: 64px;
+          height: 36px;
+        }
+        .playlist-panel {
+          width: min(380px, 88vw);
+        }
+      }
+
+      /* Large phones landscape */
+      @media (max-width: 768px) and (orientation: landscape) {
+        .player-container {
+          padding: 0.75rem;
+          gap: 0.75rem;
+          min-height: auto;
+        }
+        .player-content {
+          min-height: auto;
+        }
+        .video-wrapper {
+          aspect-ratio: 16 / 9;
+          max-height: 55vh;
+        }
+        .playlist-section {
+          max-height: 240px;
+        }
+        .player-title {
+          font-size: 1.35rem;
+        }
+        .song-details .title {
+          font-size: 1.15rem;
+        }
+        .video-info {
+          gap: 0.75rem;
+        }
+        .vinyl-icon {
+          width: 36px;
+          height: 36px;
+        }
+      }
+
+      /* Phones (general) */
+      @media (max-width: 600px) {
+        .player-header {
+          gap: 0.75rem;
+        }
+        .player-title {
+          font-size: 1.35rem;
+          letter-spacing: -0.3px;
+        }
+        .player-subtitle {
+          font-size: 0.7rem;
+        }
+        .player-header .control-btn {
+          width: 40px;
+          height: 40px;
+          flex-shrink: 0;
+        }
+        .video-info {
+          gap: 0.75rem;
+        }
+        .vinyl-icon {
+          width: 36px;
+          height: 36px;
+        }
+        .song-details .label {
+          font-size: 0.65rem;
+        }
+        .song-details .title {
+          font-size: 1.15rem;
+        }
+        .song-details .artist {
+          font-size: 0.8rem;
+        }
+        .player-controls {
+          gap: 0.75rem;
+        }
+        .playlist-header h2 {
+          font-size: 1.25rem;
+        }
+        .search-box input {
+          height: 40px;
+          font-size: 0.8125rem;
+        }
+        .playlist-panel-header {
+          padding: 1.25rem;
+        }
+        .playlist-panel-header h3 {
+          font-size: 1.1rem;
+        }
+        .search-bar {
+          padding: 0.875rem 1.25rem;
+        }
+        .playlist-songs {
+          padding: 0.875rem;
+        }
+        .playlist-songs .song-item {
+          padding: 0.75rem;
+          gap: 0.625rem;
+        }
+        .admin-controls {
+          padding: 1.25rem;
+          gap: 0.5rem;
+        }
+        .admin-btn {
+          padding: 0.625rem 0.75rem;
+          font-size: 0.8125rem;
+        }
+        .playlist-toggle {
+          width: 52px;
+          height: 52px;
+          bottom: 1.25rem;
+          right: 1.25rem;
+        }
+      }
+
+      /* Small phones */
+      @media (max-width: 480px) {
+        .player-container {
+          padding: 0.625rem;
+          gap: 0.625rem;
+        }
+        .player-title {
+          font-size: 1.2rem;
+        }
+        .player-subtitle {
+          font-size: 0.65rem;
+        }
+        .player-header .control-btn {
+          width: 36px;
+          height: 36px;
+        }
+        .video-section {
+          padding: 0.625rem;
+          gap: 0.75rem;
+        }
+        .video-info {
+          gap: 0.625rem;
+        }
+        .vinyl-icon {
+          width: 32px;
+          height: 32px;
+        }
+        .song-details .title {
+          font-size: 1.05rem;
+        }
+        .song-details .artist {
+          font-size: 0.75rem;
+        }
+        .player-controls {
+          gap: 0.625rem;
+        }
+        .control-btn,
+        .control-btn.play {
+          width: 34px;
+          height: 34px;
+        }
+        .control-btn svg,
+        .control-btn.play svg {
+          width: 16px;
+          height: 16px;
+        }
+        .playlist-section {
+          max-height: 220px;
+        }
+        .song-item {
+          gap: 0.5rem;
+          padding: 0.375rem;
+        }
+        .song-item .thumbnail {
+          width: 44px;
+          height: 25px;
+        }
+        .song-item .info .name {
+          font-size: 0.75rem;
+        }
+        .song-item .info .artist {
+          font-size: 0.65rem;
+        }
+        .playlist-toggle {
+          width: 48px;
+          height: 48px;
+          font-size: 1rem;
+          bottom: 1rem;
+          right: 1rem;
+        }
+        .playlist-panel-header {
+          padding: 1rem;
+        }
+        .playlist-panel-header h3 {
+          font-size: 1rem;
+        }
+        .search-bar {
+          padding: 0.75rem 1rem;
+        }
+        .search-input {
+          padding: 0.625rem;
+          font-size: 0.8125rem;
+        }
+        .playlist-songs {
+          padding: 0.75rem;
+        }
+        .playlist-songs .song-item {
+          padding: 0.625rem;
+          gap: 0.5rem;
+        }
+        .song-name {
+          font-size: 0.8125rem;
+        }
+        .song-name-input {
+          font-size: 0.8125rem;
+          padding: 0.375rem;
+        }
+        .song-index {
+          font-size: 0.6875rem;
+        }
+        .icon-btn {
+          width: 28px;
+          height: 28px;
+          font-size: 0.8rem;
+        }
+        .admin-controls {
+          padding: 1rem;
+        }
+        .admin-btn {
+          padding: 0.5rem 0.625rem;
+          font-size: 0.75rem;
+        }
+        .edit-mode-notice {
+          margin: 0.75rem 1rem 0;
+          padding: 0.625rem 0.75rem;
+          font-size: 0.75rem;
+        }
+      }
+
+      /* Extra small phones */
+      @media (max-width: 360px) {
+        .player-title {
+          font-size: 1.05rem;
+        }
+        .song-details .title {
+          font-size: 0.95rem;
+        }
+        .control-btn,
+        .control-btn.play {
+          width: 32px;
+          height: 32px;
+        }
+        .player-controls {
+          gap: 0.5rem;
+        }
+        .song-item .thumbnail {
+          width: 40px;
+          height: 23px;
+        }
+        .playlist-toggle {
+          width: 44px;
+          height: 44px;
+        }
+        .playlist-panel {
+          width: 100vw;
+        }
+      }
+
+      /* Very short viewports (e.g., phones in landscape, foldables) */
+      @media (max-height: 500px) and (orientation: landscape) {
+        .player-container {
+          min-height: auto;
+          padding: 0.625rem;
+          gap: 0.625rem;
+        }
+        .player-content {
+          min-height: auto;
+        }
+        .video-wrapper {
+          max-height: 50vh;
+        }
+        .playlist-section {
+          max-height: 180px;
+        }
+        .playlist-panel {
+          height: 100vh;
+        }
+      }
+
+      /* Foldables / narrow tall screens */
+      @media (max-width: 320px) {
+        .player-container {
+          padding: 0.5rem;
+        }
+        .player-title {
+          font-size: 0.95rem;
+        }
+        .player-subtitle {
+          font-size: 0.6rem;
+        }
+        .song-details .title {
+          font-size: 0.875rem;
+        }
+        .control-btn,
+        .control-btn.play {
+          width: 30px;
+          height: 30px;
+        }
+        .control-btn svg,
+        .control-btn.play svg {
+          width: 14px;
+          height: 14px;
+        }
+        .song-item .thumbnail {
+          width: 36px;
+          height: 20px;
+        }
+      }
+
+      /* Large touch devices (iPad Pro, etc.) */
+      @media (hover: none) and (pointer: coarse) and (min-width: 1025px) {
+        .control-btn {
+          min-width: 48px;
+          min-height: 48px;
+        }
+        .control-btn.play {
+          min-width: 48px;
+          min-height: 48px;
+        }
+        .song-item {
+          min-height: 60px;
+        }
+        .playlist-toggle {
+          min-width: 60px;
+          min-height: 60px;
+        }
+      }
+
+      /* Reduced motion preference */
+      @media (prefers-reduced-motion: reduce) {
+        .control-btn,
+        .playlist-toggle,
+        .playlist-panel,
+        .song-item,
+        .search-box input,
+        .search-input {
+          transition: none;
+        }
+        .control-btn.play:hover,
+        .playlist-toggle:hover {
+          transform: none;
+        }
+      }
+
+      /* Print */
+      @media print {
+        body::before,
+        .playlist-toggle,
+        .playlist-panel,
+        .player-controls,
+        .search-box,
+        .search-bar,
+        .admin-controls,
+        .edit-mode-notice {
+          display: none !important;
+        }
+        .player-container {
+          padding: 0;
+          gap: 0;
+          min-height: auto;
+        }
+        .player-content {
+          grid-template-columns: 1fr;
+          min-height: auto;
+        }
+        .video-section,
+        .playlist-section {
+          border: none;
+          background: transparent;
+          max-height: none;
+        }
+        body {
+          background: #fff;
+          color: #000;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Ambient Background -->
+    <div class="ambient-bg" id="ambient-bg"></div>
+
+    <div class="player-container">
+      <!-- Header -->
+      <div class="player-header">
+        <div class="header-left">
+          <div class="player-title" id="current-title">Author's Choice</div>
+          <div class="player-subtitle">Music Collection</div>
         </div>
-        
-        <div class="video-info">
-          <svg class="vinyl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-          <div class="song-details">
-            <div class="label">NOW PLAYING</div>
-            <div class="title" id="song-title">Select a song</div>
-            <div class="artist" id="song-artist">-</div>
+        <a
+          href="/authors_choice"
+          class="control-btn"
+          aria-label="Back to author's choice"
+          style="text-decoration: none"
+        >
+          ←
+        </a>
+      </div>
+
+      <!-- Main Content Grid -->
+      <div class="player-content">
+        <!-- Video Section (Left) -->
+        <div class="video-section">
+          <div class="video-wrapper">
+            <div id="player"></div>
+          </div>
+
+          <div class="video-info">
+            <svg
+              class="vinyl-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <div class="song-details">
+              <div class="label">NOW PLAYING</div>
+              <div class="title" id="song-title">Select a song</div>
+              <div class="artist" id="song-artist">-</div>
+            </div>
+          </div>
+
+          <div class="player-controls">
+            <button
+              class="control-btn"
+              onclick="prevSong()"
+              title="Previous"
+              aria-label="Previous song"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+              </svg>
+            </button>
+            <button
+              class="control-btn play"
+              onclick="togglePlay()"
+              id="play-btn"
+              title="Play/Pause"
+              aria-label="Play or pause"
+            >
+              <svg
+                id="play-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </button>
+            <button
+              class="control-btn"
+              onclick="nextSong()"
+              title="Next"
+              aria-label="Next song"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M16 6h2v12h-2zm-11 6l8.5 6V6z" />
+              </svg>
+            </button>
           </div>
         </div>
-        
-        <div class="player-controls">
-          <button class="control-btn" onclick="prevSong()" title="Previous" aria-label="Previous song">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
-            </svg>
-          </button>
-          <button class="control-btn play" onclick="togglePlay()" id="play-btn" title="Play/Pause" aria-label="Play or pause">
-            <svg id="play-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5v14l11-7z"/>
-            </svg>
-          </button>
-          <button class="control-btn" onclick="nextSong()" title="Next" aria-label="Next song">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M16 6h2v12h-2zm-11 6l8.5 6V6z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-      
-      <!-- Playlist Section (Right) -->
-      <div class="playlist-section" id="playlist-section">
-        <div class="playlist-header">
-          <h2>Playlist</h2>
-        </div>
-        
-        <div class="search-box">
-          <input 
-            type="text" 
-            id="search-input" 
-            placeholder="Search songs..."
-            oninput="filterSongs()"
-          />
-          <button class="search-clear" id="search-clear" onclick="clearSearch()">×</button>
-        </div>
-        
-        <div class="edit-mode-notice">
-          Edit Mode: Drag to reorder, edit names, or remove songs
-        </div>
-        
-        <div class="song-list" id="song-list">
-          {% if songs %}
-            {% for song in songs %}
-            <div class="song-item" data-id="{{ song._id }}" onclick="playSongAt({{ loop.index0 }})">
+
+        <!-- Playlist Section (Right) -->
+        <div class="playlist-section" id="playlist-section">
+          <div class="playlist-header">
+            <h2>Playlist</h2>
+          </div>
+
+          <div class="search-box">
+            <input
+              type="text"
+              id="search-input"
+              placeholder="Search songs..."
+              oninput="filterSongs()"
+            />
+            <button
+              class="search-clear"
+              id="search-clear"
+              onclick="clearSearch()"
+            >
+              ×
+            </button>
+          </div>
+
+          <div class="edit-mode-notice">
+            Edit Mode: Drag to reorder, edit names, or remove songs
+          </div>
+
+          <div class="song-list" id="song-list">
+            {% if songs %} {% for song in songs %}
+            <div
+              class="song-item"
+              data-id="{{ song._id }}"
+              onclick="playSongAt({{ loop.index0 }})"
+            >
               <span class="drag-handle">⋮</span>
               <span class="number">{{ loop.index0 + 1 }}</span>
-              
-              <img 
-                class="thumbnail" 
+
+              <img
+                class="thumbnail"
                 src="{% if song.video_id %}https://img.youtube.com/vi/{{ song.video_id }}/default.jpg{% else %}data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='90' fill='none'%3E%3Crect width='120' height='90' fill='%23333'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' dy='.3em' fill='%23666' font-family='sans-serif' font-size='24'%3E♪%3C/text%3E%3C/svg%3E{% endif %}"
                 loading="lazy"
                 alt="{{ song.name }}"
               />
-              
+
               <div class="info">
                 <div class="name">{{ song.name }}</div>
-                <input 
-                  type="text" 
-                  class="song-name-input" 
+                <input
+                  type="text"
+                  class="song-name-input"
                   value="{{ song.name }}"
                   onclick="event.stopPropagation()"
                 />
                 <div class="artist">{{ song.artist or 'Unknown Artist' }}</div>
               </div>
-              
+
               <div class="song-controls">
-                <button class="icon-btn" onclick="moveSongUp(event, {{ loop.index0 }})" title="Move up">↑</button>
-                <button class="icon-btn" onclick="moveSongDown(event, {{ loop.index0 }})" title="Move down">↓</button>
-                <button class="icon-btn" onclick="saveSongName(event, '{{ song._id }}')" title="Save">✓</button>
-                <button class="icon-btn danger" onclick="deleteSong(event, '{{ song._id }}')" title="Delete">×</button>
+                <button
+                  class="icon-btn"
+                  onclick="moveSongUp(event, {{ loop.index0 }})"
+                  title="Move up"
+                >
+                  ↑
+                </button>
+                <button
+                  class="icon-btn"
+                  onclick="moveSongDown(event, {{ loop.index0 }})"
+                  title="Move down"
+                >
+                  ↓
+                </button>
+                <button
+                  class="icon-btn"
+                  onclick="saveSongName(event, '{{ song._id }}')"
+                  title="Save"
+                >
+                  ✓
+                </button>
+                <button
+                  class="icon-btn danger"
+                  onclick="deleteSong(event, '{{ song._id }}')"
+                  title="Delete"
+                >
+                  ×
+                </button>
               </div>
             </div>
-            {% endfor %}
-          {% else %}
+            {% endfor %} {% else %}
             <div class="empty-state">
               <div class="empty-state-icon">♪</div>
               <div class="empty-state-text">No songs yet</div>
@@ -1557,605 +1653,613 @@
               <div class="empty-state-subtext">Add songs to get started</div>
               {% endif %}
             </div>
+            {% endif %}
+          </div>
+
+          {% if username == 'abhinav' %}
+          <div class="admin-controls">
+            <button class="admin-btn primary" onclick="addSongs()">
+              Add Songs
+            </button>
+            <button
+              class="admin-btn"
+              id="edit-mode-btn"
+              onclick="toggleEditMode()"
+            >
+              Edit
+            </button>
+          </div>
           {% endif %}
         </div>
-        
-        {% if username == 'abhinav' %}
-        <div class="admin-controls">
-          <button class="admin-btn primary" onclick="addSongs()">Add Songs</button>
-          <button class="admin-btn" id="edit-mode-btn" onclick="toggleEditMode()">Edit</button>
-        </div>
-        {% endif %}
       </div>
     </div>
-  </div>
 
-  <script src="https://www.youtube.com/iframe_api"></script>
-  <script>
-    const ME = '{{ username }}';
-    const IS_ADMIN = ME === 'abhinav';
-    let songs = {{ songs | tojson }};
-    let currentIndex = 0;
-    let player;
-    let isPlaying = false;
-    let isFullscreen = false;
-    
-    // YouTube IFrame API
-    function onYouTubeIframeAPIReady() {
-      if (songs.length > 0) {
-        loadSong(0);
-      } else {
-        document.getElementById('current-title').textContent = 'No songs in playlist';
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script>
+      const ME = '{{ username }}';
+      const IS_ADMIN = ME === 'abhinav';
+      let songs = {{ songs | tojson }};
+      let currentIndex = 0;
+      let player;
+      let isPlaying = false;
+      let isFullscreen = false;
+
+      // YouTube IFrame API
+      function onYouTubeIframeAPIReady() {
+        if (songs.length > 0) {
+          loadSong(0);
+        } else {
+          document.getElementById('current-title').textContent = 'No songs in playlist';
+        }
       }
-    }
-    
-    function loadSong(index) {
-      if (index < 0 || index >= songs.length) return;
-      currentIndex = index;
-      const song = songs[index];
-      
-      updateSongInfo(song);
-      
-      // Check if we have cached video_id
-      if (song.video_id) {
-        console.log('Using cached video ID:', song.video_id);
-        playVideo(song.video_id);
-      } else {
-        console.log('No cached video ID, trying to cache:', song.name);
-        cacheAndPlay(song._id, song.name);
+
+      function loadSong(index) {
+        if (index < 0 || index >= songs.length) return;
+        currentIndex = index;
+        const song = songs[index];
+
+        updateSongInfo(song);
+
+        // Check if we have cached video_id
+        if (song.video_id) {
+          console.log('Using cached video ID:', song.video_id);
+          playVideo(song.video_id);
+        } else {
+          console.log('No cached video ID, trying to cache:', song.name);
+          cacheAndPlay(song._id, song.name);
+        }
       }
-    }
-    
-    function cacheAndPlay(songId, songName) {
-      fetch(`/api/authors_choice_music/cache_video/${songId}`, {
-        method: 'POST'
-      })
-        .then(r => r.json())
-        .then(data => {
-          if (data.video_id) {
-            console.log('Got video ID:', data.video_id, 'Cached:', data.cached);
-            const song = songs.find(s => s._id === songId);
-            if (song) {
-              song.video_id = data.video_id;
-            }
-            playVideo(data.video_id);
-          } else {
-            console.log('Could not get video ID');
-            nextSong();
-          }
+
+      function cacheAndPlay(songId, songName) {
+        fetch(`/api/authors_choice_music/cache_video/${songId}`, {
+          method: 'POST'
         })
-        .catch(err => {
-          console.error('Cache request failed:', err);
-          nextSong();
-        });
-    }
-    
-    function playVideo(videoId) {
-      if (player && player.loadVideoById) {
-        player.loadVideoById(videoId);
-      } else {
-        player = new YT.Player('player', {
-          height: '100%',
-          width: '100%',
-          videoId: videoId,
-          playerVars: {
-            autoplay: 1,
-            controls: 0,
-            modestbranding: 1,
-            rel: 0,
-            fs: 1,
-            iv_load_policy: 3,
-            disablekb: 1,
-            playsinline: 1
-          },
-          events: {
-            onStateChange: onPlayerStateChange
-          }
-        });
+          .then(r => r.json())
+          .then(data => {
+            if (data.video_id) {
+              console.log('Got video ID:', data.video_id, 'Cached:', data.cached);
+              const song = songs.find(s => s._id === songId);
+              if (song) {
+                song.video_id = data.video_id;
+              }
+              playVideo(data.video_id);
+            } else {
+              console.log('Could not get video ID');
+              nextSong();
+            }
+          })
+          .catch(err => {
+            console.error('Cache request failed:', err);
+            nextSong();
+          });
       }
-      isPlaying = true;
-      updatePlayIcon(true);
-      
-      // Update ambient background
-      updateAmbientBackground(videoId);
-    }
-    
-    // Extract colors from video thumbnail and create ambient background
-    function updateAmbientBackground(videoId) {
-      if (!videoId) return;
-      
-      const img = new Image();
-      img.crossOrigin = 'Anonymous';
-      img.src = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
-      
-      img.onload = function() {
-        try {
-          const canvas = document.createElement('canvas');
-          const ctx = canvas.getContext('2d');
-          canvas.width = img.width;
-          canvas.height = img.height;
-          ctx.drawImage(img, 0, 0);
-          
-          // Sample colors from different areas
-          const colors = extractDominantColors(ctx, canvas.width, canvas.height);
-          
-          // Create gradient
-          const gradient = createAmbientGradient(colors);
-          
-          // Apply to background
-          const ambientBg = document.getElementById('ambient-bg');
-          ambientBg.style.setProperty('--ambient-gradient', gradient);
-          ambientBg.classList.add('active');
-        } catch (e) {
-          console.log('Could not extract colors, using fallback');
-          useFallbackGradient();
+
+      function playVideo(videoId) {
+        if (player && player.loadVideoById) {
+          player.loadVideoById(videoId);
+        } else {
+          player = new YT.Player('player', {
+            height: '100%',
+            width: '100%',
+            videoId: videoId,
+            playerVars: {
+              autoplay: 1,
+              controls: 0,
+              modestbranding: 1,
+              rel: 0,
+              fs: 1,
+              iv_load_policy: 3,
+              disablekb: 1,
+              playsinline: 1
+            },
+            events: {
+              onStateChange: onPlayerStateChange
+            }
+          });
         }
-      };
-      
-      img.onerror = function() {
-        useFallbackGradient();
-      };
-    }
-    
-    function extractDominantColors(ctx, width, height) {
-      const colors = [];
-      const samples = 8; // Number of color samples
-      
-      // Sample from different areas of the image
-      for (let i = 0; i < samples; i++) {
-        const x = Math.floor((width / samples) * i + (width / (samples * 2)));
-        const y = Math.floor(height / 2);
-        
-        const pixel = ctx.getImageData(x, y, 1, 1).data;
-        colors.push({
-          r: pixel[0],
-          g: pixel[1],
-          b: pixel[2]
-        });
-      }
-      
-      // Also sample edges for more variation
-      const edgeSamples = [
-        {x: width * 0.2, y: height * 0.2},
-        {x: width * 0.8, y: height * 0.2},
-        {x: width * 0.2, y: height * 0.8},
-        {x: width * 0.8, y: height * 0.8}
-      ];
-      
-      edgeSamples.forEach(pos => {
-        const pixel = ctx.getImageData(Math.floor(pos.x), Math.floor(pos.y), 1, 1).data;
-        colors.push({
-          r: pixel[0],
-          g: pixel[1],
-          b: pixel[2]
-        });
-      });
-      
-      return colors;
-    }
-    
-    function createAmbientGradient(colors) {
-      // Enhance colors (increase saturation)
-      const enhancedColors = colors.map(color => {
-        const hsl = rgbToHsl(color.r, color.g, color.b);
-        // Boost saturation and reduce lightness for more vibrant ambient effect
-        hsl.s = Math.min(hsl.s * 1.4, 100);
-        hsl.l = Math.max(hsl.l * 0.7, 20);
-        return hslToRgb(hsl.h, hsl.s, hsl.l);
-      });
-      
-      // Create radial gradient with multiple color stops
-      const gradientStops = enhancedColors.map((color, i) => {
-        const position = (i / (enhancedColors.length - 1)) * 100;
-        return `rgba(${color.r}, ${color.g}, ${color.b}, 0.8) ${position}%`;
-      }).join(', ');
-      
-      return `radial-gradient(ellipse at center, ${gradientStops})`;
-    }
-    
-    function rgbToHsl(r, g, b) {
-      r /= 255;
-      g /= 255;
-      b /= 255;
-      
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
-      let h, s, l = (max + min) / 2;
-      
-      if (max === min) {
-        h = s = 0;
-      } else {
-        const d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-        
-        switch (max) {
-          case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-          case g: h = ((b - r) / d + 2) / 6; break;
-          case b: h = ((r - g) / d + 4) / 6; break;
-        }
-      }
-      
-      return {
-        h: h * 360,
-        s: s * 100,
-        l: l * 100
-      };
-    }
-    
-    function hslToRgb(h, s, l) {
-      h /= 360;
-      s /= 100;
-      l /= 100;
-      
-      let r, g, b;
-      
-      if (s === 0) {
-        r = g = b = l;
-      } else {
-        const hue2rgb = (p, q, t) => {
-          if (t < 0) t += 1;
-          if (t > 1) t -= 1;
-          if (t < 1/6) return p + (q - p) * 6 * t;
-          if (t < 1/2) return q;
-          if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
-          return p;
-        };
-        
-        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-        const p = 2 * l - q;
-        
-        r = hue2rgb(p, q, h + 1/3);
-        g = hue2rgb(p, q, h);
-        b = hue2rgb(p, q, h - 1/3);
-      }
-      
-      return {
-        r: Math.round(r * 255),
-        g: Math.round(g * 255),
-        b: Math.round(b * 255)
-      };
-    }
-    
-    function useFallbackGradient() {
-      const ambientBg = document.getElementById('ambient-bg');
-      const fallbackGradient = 'radial-gradient(ellipse at center, rgba(102, 126, 234, 0.6) 0%, rgba(118, 75, 162, 0.6) 50%, rgba(240, 147, 251, 0.6) 100%)';
-      ambientBg.style.setProperty('--ambient-gradient', fallbackGradient);
-      ambientBg.classList.add('active');
-    }
-    
-    function onPlayerStateChange(event) {
-      if (event.data === YT.PlayerState.ENDED) {
-        nextSong();
-      } else if (event.data === YT.PlayerState.PLAYING) {
         isPlaying = true;
         updatePlayIcon(true);
-      } else if (event.data === YT.PlayerState.PAUSED) {
-        isPlaying = false;
-        updatePlayIcon(false);
+
+        // Update ambient background
+        updateAmbientBackground(videoId);
       }
-    }
-    
-    function togglePlay() {
-      if (!player) return;
-      if (isPlaying) {
-        player.pauseVideo();
-      } else {
-        player.playVideo();
+
+      // Extract colors from video thumbnail and create ambient background
+      function updateAmbientBackground(videoId) {
+        if (!videoId) return;
+
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.src = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
+
+        img.onload = function() {
+          try {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+
+            // Sample colors from different areas
+            const colors = extractDominantColors(ctx, canvas.width, canvas.height);
+
+            // Create gradient
+            const gradient = createAmbientGradient(colors);
+
+            // Apply to background
+            const ambientBg = document.getElementById('ambient-bg');
+            ambientBg.style.setProperty('--ambient-gradient', gradient);
+            ambientBg.classList.add('active');
+          } catch (e) {
+            console.log('Could not extract colors, using fallback');
+            useFallbackGradient();
+          }
+        };
+
+        img.onerror = function() {
+          useFallbackGradient();
+        };
       }
-    }
-    
-    function nextSong() {
-      loadSong((currentIndex + 1) % songs.length);
-    }
-    
-    function prevSong() {
-      loadSong((currentIndex - 1 + songs.length) % songs.length);
-    }
-    
-    function playSongAt(index) {
-      loadSong(index);
-    }
-    
-    // Render song list (not needed anymore - using server-side rendering)
-    
-    // Filter songs based on search
-    function filterSongs() {
-      const searchInput = document.getElementById('search-input');
-      const query = searchInput.value.toLowerCase().trim();
-      const songItems = document.querySelectorAll('.song-item');
-      const clearBtn = document.getElementById('search-clear');
-      let visibleCount = 0;
-      
-      // Show/hide clear button
-      if (query) {
-        clearBtn.classList.add('visible');
-      } else {
-        clearBtn.classList.remove('visible');
+
+      function extractDominantColors(ctx, width, height) {
+        const colors = [];
+        const samples = 8; // Number of color samples
+
+        // Sample from different areas of the image
+        for (let i = 0; i < samples; i++) {
+          const x = Math.floor((width / samples) * i + (width / (samples * 2)));
+          const y = Math.floor(height / 2);
+
+          const pixel = ctx.getImageData(x, y, 1, 1).data;
+          colors.push({
+            r: pixel[0],
+            g: pixel[1],
+            b: pixel[2]
+          });
+        }
+
+        // Also sample edges for more variation
+        const edgeSamples = [
+          {x: width * 0.2, y: height * 0.2},
+          {x: width * 0.8, y: height * 0.2},
+          {x: width * 0.2, y: height * 0.8},
+          {x: width * 0.8, y: height * 0.8}
+        ];
+
+        edgeSamples.forEach(pos => {
+          const pixel = ctx.getImageData(Math.floor(pos.x), Math.floor(pos.y), 1, 1).data;
+          colors.push({
+            r: pixel[0],
+            g: pixel[1],
+            b: pixel[2]
+          });
+        });
+
+        return colors;
       }
-      
-      songItems.forEach(item => {
-        const name = item.querySelector('.name')?.textContent.toLowerCase() || '';
-        const artist = item.querySelector('.artist')?.textContent.toLowerCase() || '';
-        const input = item.querySelector('.song-name-input')?.value.toLowerCase() || '';
-        const matches = name.includes(query) || artist.includes(query) || input.includes(query);
-        
-        if (matches) {
-          item.style.display = 'flex';
-          visibleCount++;
+
+      function createAmbientGradient(colors) {
+        // Enhance colors (increase saturation)
+        const enhancedColors = colors.map(color => {
+          const hsl = rgbToHsl(color.r, color.g, color.b);
+          // Boost saturation and reduce lightness for more vibrant ambient effect
+          hsl.s = Math.min(hsl.s * 1.4, 100);
+          hsl.l = Math.max(hsl.l * 0.7, 20);
+          return hslToRgb(hsl.h, hsl.s, hsl.l);
+        });
+
+        // Create radial gradient with multiple color stops
+        const gradientStops = enhancedColors.map((color, i) => {
+          const position = (i / (enhancedColors.length - 1)) * 100;
+          return `rgba(${color.r}, ${color.g}, ${color.b}, 0.8) ${position}%`;
+        }).join(', ');
+
+        return `radial-gradient(ellipse at center, ${gradientStops})`;
+      }
+
+      function rgbToHsl(r, g, b) {
+        r /= 255;
+        g /= 255;
+        b /= 255;
+
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        let h, s, l = (max + min) / 2;
+
+        if (max === min) {
+          h = s = 0;
         } else {
-          item.style.display = 'none';
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+          switch (max) {
+            case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+            case g: h = ((b - r) / d + 2) / 6; break;
+            case b: h = ((r - g) / d + 4) / 6; break;
+          }
         }
-      });
-      
-      // Update playlist header
-      const header = document.querySelector('.playlist-header h2');
-      if (query) {
-        header.textContent = `Playlist (${visibleCount} of {{ songs|length }})`;
-      } else {
-        header.textContent = 'Playlist';
+
+        return {
+          h: h * 360,
+          s: s * 100,
+          l: l * 100
+        };
       }
-    }
-    
-    function clearSearch() {
-      const searchInput = document.getElementById('search-input');
-      searchInput.value = '';
-      filterSongs();
-      searchInput.focus();
-    }
-    
-    // Update song info display
-    function updateSongInfo(song) {
-      document.getElementById('song-title').textContent = song.name;
-      document.getElementById('song-artist').textContent = song.artist || 'Unknown Artist';
-      
-      document.querySelectorAll('.song-item').forEach((el, i) => {
-        el.classList.toggle('active', i === currentIndex);
-      });
-    }
-    
-    // Update play icon
-    function updatePlayIcon(playing) {
-      const playIcon = document.getElementById('play-icon');
-      
-      if (playing) {
-        playIcon.innerHTML = `
-          <rect x="6" y="4" width="4" height="16" fill="currentColor"/>
-          <rect x="14" y="4" width="4" height="16" fill="currentColor"/>
-        `;
-      } else {
-        playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
-      }
-    }
-    
-    // Initialize on load
-    window.addEventListener('DOMContentLoaded', () => {
-      // Setup keyboard shortcuts
-      document.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT') return;
-        
-        switch(e.key) {
-          case ' ':
-            e.preventDefault();
-            togglePlay();
-            break;
-          case 'ArrowRight':
-          case 'n':
-            e.preventDefault();
-            nextSong();
-            break;
-          case 'ArrowLeft':
-          case 'p':
-            e.preventDefault();
-            prevSong();
-            break;
-          case '/':
-            e.preventDefault();
-            document.getElementById('search-input').focus();
-            break;
+
+      function hslToRgb(h, s, l) {
+        h /= 360;
+        s /= 100;
+        l /= 100;
+
+        let r, g, b;
+
+        if (s === 0) {
+          r = g = b = l;
+        } else {
+          const hue2rgb = (p, q, t) => {
+            if (t < 0) t += 1;
+            if (t > 1) t -= 1;
+            if (t < 1/6) return p + (q - p) * 6 * t;
+            if (t < 1/2) return q;
+            if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+            return p;
+          };
+
+          const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+          const p = 2 * l - q;
+
+          r = hue2rgb(p, q, h + 1/3);
+          g = hue2rgb(p, q, h);
+          b = hue2rgb(p, q, h - 1/3);
         }
-      });
-    });
-    
-    {% if username == 'abhinav' %}
-    // Admin functionality
-    let editMode = false;
-    
-    function toggleEditMode() {
-      editMode = !editMode;
-      const btn = document.getElementById('edit-mode-btn');
-      const section = document.getElementById('playlist-section');
-      
-      if (editMode) {
-        section.classList.add('edit-mode');
-        btn.textContent = 'Done';
-        btn.classList.add('primary');
-      } else {
-        section.classList.remove('edit-mode');
-        btn.textContent = 'Edit';
-        btn.classList.remove('primary');
+
+        return {
+          r: Math.round(r * 255),
+          g: Math.round(g * 255),
+          b: Math.round(b * 255)
+        };
       }
-    }
-    
-    function addSongs() {
-      const input = prompt('Enter song names (one per line):');
-      if (!input) return;
-      
-      const songNames = input.split('\n').map(s => s.trim()).filter(s => s);
-      if (songNames.length === 0) return;
-      
-      fetch('/api/authors_choice_music', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({songs: songNames})
-      })
-      .then(r => r.json())
-      .then(data => {
-        alert(`Added ${data.added} songs!`);
-        location.reload();
-      })
-      .catch(err => {
-        console.error('Error adding songs:', err);
-        alert('Failed to add songs');
-      });
-    }
-    
-    function saveSongName(e, id) {
-      e.stopPropagation();
-      const item = e.target.closest('.song-item');
-      const input = item.querySelector('.song-name-input');
-      const newName = input.value.trim();
-      
-      if (!newName) {
-        alert('Song name cannot be empty');
-        return;
+
+      function useFallbackGradient() {
+        const ambientBg = document.getElementById('ambient-bg');
+        const fallbackGradient = 'radial-gradient(ellipse at center, rgba(102, 126, 234, 0.6) 0%, rgba(118, 75, 162, 0.6) 50%, rgba(240, 147, 251, 0.6) 100%)';
+        ambientBg.style.setProperty('--ambient-gradient', fallbackGradient);
+        ambientBg.classList.add('active');
       }
-      
-      fetch(`/api/authors_choice_music/${id}`, {
-        method: 'PATCH',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({name: newName})
-      })
-      .then(r => r.json())
-      .then(() => {
-        location.reload();
-      })
-      .catch(err => {
-        console.error('Error updating song:', err);
-        alert('Failed to update song');
-      });
-    }
-    
-    function deleteSong(e, id) {
-      e.stopPropagation();
-      if (!confirm('Delete this song?')) return;
-      
-      fetch(`/api/authors_choice_music/${id}`, {
-        method: 'DELETE'
-      })
-      .then(r => r.json())
-      .then(() => {
-        location.reload();
-      })
-      .catch(err => {
-        console.error('Error deleting song:', err);
-        alert('Failed to delete song');
-      });
-    }
-    
-    function moveSongUp(e, index) {
-      e.stopPropagation();
-      if (index === 0) return;
-      
-      const temp = songs[index];
-      songs[index] = songs[index - 1];
-      songs[index - 1] = temp;
-      
-      updatePositions();
-    }
-    
-    function moveSongDown(e, index) {
-      e.stopPropagation();
-      if (index === songs.length - 1) return;
-      
-      const temp = songs[index];
-      songs[index] = songs[index + 1];
-      songs[index + 1] = temp;
-      
-      updatePositions();
-    }
-    
-    function updatePositions() {
-      songs.forEach((song, index) => {
-        fetch(`/api/authors_choice_music/${song._id}`, {
-          method: 'PATCH',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({position: index})
+
+      function onPlayerStateChange(event) {
+        if (event.data === YT.PlayerState.ENDED) {
+          nextSong();
+        } else if (event.data === YT.PlayerState.PLAYING) {
+          isPlaying = true;
+          updatePlayIcon(true);
+        } else if (event.data === YT.PlayerState.PAUSED) {
+          isPlaying = false;
+          updatePlayIcon(false);
+        }
+      }
+
+      function togglePlay() {
+        if (!player) return;
+        if (isPlaying) {
+          player.pauseVideo();
+        } else {
+          player.playVideo();
+        }
+      }
+
+      function nextSong() {
+        loadSong((currentIndex + 1) % songs.length);
+      }
+
+      function prevSong() {
+        loadSong((currentIndex - 1 + songs.length) % songs.length);
+      }
+
+      function playSongAt(index) {
+        loadSong(index);
+      }
+
+      // Render song list (not needed anymore - using server-side rendering)
+
+      // Filter songs based on search
+      function filterSongs() {
+        const searchInput = document.getElementById('search-input');
+        const query = searchInput.value.toLowerCase().trim();
+        const songItems = document.querySelectorAll('.song-item');
+        const clearBtn = document.getElementById('search-clear');
+        let visibleCount = 0;
+
+        // Show/hide clear button
+        if (query) {
+          clearBtn.classList.add('visible');
+        } else {
+          clearBtn.classList.remove('visible');
+        }
+
+        songItems.forEach(item => {
+          const name = item.querySelector('.name')?.textContent.toLowerCase() || '';
+          const artist = item.querySelector('.artist')?.textContent.toLowerCase() || '';
+          const input = item.querySelector('.song-name-input')?.value.toLowerCase() || '';
+          const matches = name.includes(query) || artist.includes(query) || input.includes(query);
+
+          if (matches) {
+            item.style.display = 'flex';
+            visibleCount++;
+          } else {
+            item.style.display = 'none';
+          }
+        });
+
+        // Update playlist header
+        const header = document.querySelector('.playlist-header h2');
+        if (query) {
+          header.textContent = `Playlist (${visibleCount} of {{ songs|length }})`;
+        } else {
+          header.textContent = 'Playlist';
+        }
+      }
+
+      function clearSearch() {
+        const searchInput = document.getElementById('search-input');
+        searchInput.value = '';
+        filterSongs();
+        searchInput.focus();
+      }
+
+      // Update song info display
+      function updateSongInfo(song) {
+        document.getElementById('song-title').textContent = song.name;
+        document.getElementById('song-artist').textContent = song.artist || 'Unknown Artist';
+
+        document.querySelectorAll('.song-item').forEach((el, i) => {
+          el.classList.toggle('active', i === currentIndex);
+        });
+      }
+
+      // Update play icon
+      function updatePlayIcon(playing) {
+        const playIcon = document.getElementById('play-icon');
+
+        if (playing) {
+          playIcon.innerHTML = `
+            <rect x="6" y="4" width="4" height="16" fill="currentColor"/>
+            <rect x="14" y="4" width="4" height="16" fill="currentColor"/>
+          `;
+        } else {
+          playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        }
+      }
+
+      // Initialize on load
+      window.addEventListener('DOMContentLoaded', () => {
+        // Setup keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+          if (e.target.tagName === 'INPUT') return;
+
+          switch(e.key) {
+            case ' ':
+              e.preventDefault();
+              togglePlay();
+              break;
+            case 'ArrowRight':
+            case 'n':
+              e.preventDefault();
+              nextSong();
+              break;
+            case 'ArrowLeft':
+            case 'p':
+              e.preventDefault();
+              prevSong();
+              break;
+            case '/':
+              e.preventDefault();
+              document.getElementById('search-input').focus();
+              break;
+          }
         });
       });
-      
-      location.reload();
-    }
-    
-    function updatePositionsAfterMove() {
-      const container = document.getElementById('song-list');
-      const items = Array.from(container.children);
-      
-      items.forEach((item, index) => {
-        const id = item.getAttribute('data-id');
-        
+
+      {% if username == 'abhinav' %}
+      // Admin functionality
+      let editMode = false;
+
+      function toggleEditMode() {
+        editMode = !editMode;
+        const btn = document.getElementById('edit-mode-btn');
+        const section = document.getElementById('playlist-section');
+
+        if (editMode) {
+          section.classList.add('edit-mode');
+          btn.textContent = 'Done';
+          btn.classList.add('primary');
+        } else {
+          section.classList.remove('edit-mode');
+          btn.textContent = 'Edit';
+          btn.classList.remove('primary');
+        }
+      }
+
+      function addSongs() {
+        const input = prompt('Enter song names (one per line):');
+        if (!input) return;
+
+        const songNames = input.split('\n').map(s => s.trim()).filter(s => s);
+        if (songNames.length === 0) return;
+
+        fetch('/api/authors_choice_music', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({songs: songNames})
+        })
+        .then(r => r.json())
+        .then(data => {
+          alert(`Added ${data.added} songs!`);
+          location.reload();
+        })
+        .catch(err => {
+          console.error('Error adding songs:', err);
+          alert('Failed to add songs');
+        });
+      }
+
+      function saveSongName(e, id) {
+        e.stopPropagation();
+        const item = e.target.closest('.song-item');
+        const input = item.querySelector('.song-name-input');
+        const newName = input.value.trim();
+
+        if (!newName) {
+          alert('Song name cannot be empty');
+          return;
+        }
+
         fetch(`/api/authors_choice_music/${id}`, {
           method: 'PATCH',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({position: index})
-        });
-      });
-      
-      location.reload();
-    }
-    
-    // Drag and drop support
-    document.addEventListener('DOMContentLoaded', () => {
-      const container = document.getElementById('song-list');
-      if (!container) return;
-      
-      let draggedElement = null;
-      
-      function setupDragDrop() {
-        const rows = container.querySelectorAll('.song-item');
-        
-        rows.forEach(row => {
-          const handle = row.querySelector('.drag-handle');
-          
-          handle.addEventListener('mousedown', () => {
-            if (editMode) {
-              row.draggable = true;
-            }
-          });
-          
-          row.addEventListener('dragstart', (e) => {
-            if (!editMode) return;
-            draggedElement = row;
-            row.style.opacity = '0.5';
-          });
-          
-          row.addEventListener('dragend', () => {
-            row.draggable = false;
-            row.style.opacity = '1';
-            updatePositionsAfterMove();
-          });
-          
-          row.addEventListener('dragover', (e) => {
-            if (!editMode) return;
-            e.preventDefault();
-          });
-          
-          row.addEventListener('drop', (e) => {
-            if (!editMode) return;
-            e.preventDefault();
-            if (draggedElement !== row) {
-              const allRows = Array.from(container.children);
-              const draggedIndex = allRows.indexOf(draggedElement);
-              const targetIndex = allRows.indexOf(row);
-              
-              if (draggedIndex < targetIndex) {
-                container.insertBefore(draggedElement, row.nextSibling);
-              } else {
-                container.insertBefore(draggedElement, row);
-              }
-            }
-          });
+          body: JSON.stringify({name: newName})
+        })
+        .then(r => r.json())
+        .then(() => {
+          location.reload();
+        })
+        .catch(err => {
+          console.error('Error updating song:', err);
+          alert('Failed to update song');
         });
       }
-      
-      setupDragDrop();
-      
-      window.addEventListener('click', (e) => {
-        if (e.target.id === 'edit-mode-btn') {
-          setTimeout(setupDragDrop, 100);
+
+      function deleteSong(e, id) {
+        e.stopPropagation();
+        if (!confirm('Delete this song?')) return;
+
+        fetch(`/api/authors_choice_music/${id}`, {
+          method: 'DELETE'
+        })
+        .then(r => r.json())
+        .then(() => {
+          location.reload();
+        })
+        .catch(err => {
+          console.error('Error deleting song:', err);
+          alert('Failed to delete song');
+        });
+      }
+
+      function moveSongUp(e, index) {
+        e.stopPropagation();
+        if (index === 0) return;
+
+        const temp = songs[index];
+        songs[index] = songs[index - 1];
+        songs[index - 1] = temp;
+
+        updatePositions();
+      }
+
+      function moveSongDown(e, index) {
+        e.stopPropagation();
+        if (index === songs.length - 1) return;
+
+        const temp = songs[index];
+        songs[index] = songs[index + 1];
+        songs[index + 1] = temp;
+
+        updatePositions();
+      }
+
+      function updatePositions() {
+        songs.forEach((song, index) => {
+          fetch(`/api/authors_choice_music/${song._id}`, {
+            method: 'PATCH',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({position: index})
+          });
+        });
+
+        location.reload();
+      }
+
+      function updatePositionsAfterMove() {
+        const container = document.getElementById('song-list');
+        const items = Array.from(container.children);
+
+        items.forEach((item, index) => {
+          const id = item.getAttribute('data-id');
+
+          fetch(`/api/authors_choice_music/${id}`, {
+            method: 'PATCH',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({position: index})
+          });
+        });
+
+        location.reload();
+      }
+
+      // Drag and drop support
+      document.addEventListener('DOMContentLoaded', () => {
+        const container = document.getElementById('song-list');
+        if (!container) return;
+
+        let draggedElement = null;
+
+        function setupDragDrop() {
+          const rows = container.querySelectorAll('.song-item');
+
+          rows.forEach(row => {
+            const handle = row.querySelector('.drag-handle');
+
+            handle.addEventListener('mousedown', () => {
+              if (editMode) {
+                row.draggable = true;
+              }
+            });
+
+            row.addEventListener('dragstart', (e) => {
+              if (!editMode) return;
+              draggedElement = row;
+              row.style.opacity = '0.5';
+            });
+
+            row.addEventListener('dragend', () => {
+              row.draggable = false;
+              row.style.opacity = '1';
+              updatePositionsAfterMove();
+            });
+
+            row.addEventListener('dragover', (e) => {
+              if (!editMode) return;
+              e.preventDefault();
+            });
+
+            row.addEventListener('drop', (e) => {
+              if (!editMode) return;
+              e.preventDefault();
+              if (draggedElement !== row) {
+                const allRows = Array.from(container.children);
+                const draggedIndex = allRows.indexOf(draggedElement);
+                const targetIndex = allRows.indexOf(row);
+
+                if (draggedIndex < targetIndex) {
+                  container.insertBefore(draggedElement, row.nextSibling);
+                } else {
+                  container.insertBefore(draggedElement, row);
+                }
+              }
+            });
+          });
         }
+
+        setupDragDrop();
+
+        window.addEventListener('click', (e) => {
+          if (e.target.id === 'edit-mode-btn') {
+            setTimeout(setupDragDrop, 100);
+          }
+        });
       });
-    });
-    {% endif %}
-  </script>
-</body>
+      {% endif %}
+    </script>
+  </body>
 </html>
