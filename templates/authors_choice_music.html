@@ -146,9 +146,6 @@
         z-index: 10;
       }
 
-      .header-left {
-      }
-
       .player-title {
         font-size: 2rem;
         font-weight: 800;
@@ -167,7 +164,6 @@
         display: grid;
         grid-template-columns: 1.6fr 1fr;
         gap: 1.5rem;
-        height: calc(100vh - 180px);
         width: 100%;
         max-width: 100%;
       }
@@ -295,120 +291,6 @@
 
       /* Playlist Section */
       .playlist-section {
-        background: var(--bg-secondary);
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 1rem;
-        display: flex;
-        flex-direction: column;
-        max-height: calc(100vh - 180px);
-      }
-
-      .playlist-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 1rem;
-      }
-
-      .playlist-header h2 {
-        font-size: 1.5rem;
-        font-weight: 800;
-        margin: 0;
-      }
-
-      .search-box {
-        position: relative;
-        margin-bottom: 1rem;
-      }
-
-      .search-box input {
-        width: 100%;
-        height: 44px;
-        padding: 0 1rem 0 2.5rem;
-        background: var(--bg);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        color: var(--text);
-        font-size: 0.875rem;
-        outline: none;
-        transition: border-color 0.2s;
-      }
-
-      .search-box input:focus {
-        border-color: var(--text);
-      }
-
-      .search-box::before {
-        content: "🔍";
-        position: absolute;
-        left: 0.75rem;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 1rem;
-        opacity: 0.5;
-        pointer-events: none;
-      }
-
-      .song-list {
-        flex: 1;
-        overflow-y: auto;
-        margin: 0 -0.5rem;
-        padding: 0 0.5rem;
-      }
-
-      .song-item {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.5rem;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: background 0.2s;
-        min-height: 56px;
-        margin-bottom: 0.25rem;
-      }
-
-      .song-item:hover {
-        background: var(--accent);
-      }
-
-      .song-item.active {
-        background: var(--text);
-        color: var(--bg);
-      }
-
-      .song-item .number {
-        width: 1.5rem;
-        text-align: center;
-        font-size: 0.75rem;
-        opacity: 0.5;
-        flex-shrink: 0;
-      }
-
-      .song-item .thumbnail {
-        width: 72px;
-        height: 40px;
-        object-fit: cover;
-        border-radius: 4px;
-        flex-shrink: 0;
-      }
-
-      .song-item .info {
-        min-width: 0;
-        flex: 1;
-      }
-
-      .song-item .info .name {
-        font-size: 0.875rem;
-        font-weight: 600;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-bottom: 0.125rem;
-      }
-
-      .playlist-section {
         background: rgba(255, 255, 255, 0.03);
         backdrop-filter: blur(20px);
         -webkit-backdrop-filter: blur(20px);
@@ -445,6 +327,7 @@
         width: 100%;
         height: 44px;
         padding: 0 1rem 0 2.75rem;
+        /* single definition — no duplicate */
         background: var(--bg);
         border: 1px solid var(--border);
         border-radius: 8px;
@@ -506,34 +389,6 @@
         display: block;
       }
 
-      .song-list {
-        flex: 1;
-        overflow-y: auto;
-        margin: 0 -0.5rem;
-        padding: 0 0.5rem;
-      }
-
-      .song-item {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.5rem;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: background 0.2s;
-        min-height: 56px;
-        margin-bottom: 0.25rem;
-      }
-
-      .song-item:hover {
-        background: var(--accent);
-      }
-
-      .song-item.active {
-        background: var(--text);
-        color: var(--bg);
-      }
-
       .drag-handle {
         cursor: grab;
         color: var(--text-muted);
@@ -558,28 +413,6 @@
 
       .edit-mode .song-item .number {
         display: none;
-      }
-
-      .song-item .thumbnail {
-        width: 72px;
-        height: 40px;
-        object-fit: cover;
-        border-radius: 4px;
-        flex-shrink: 0;
-      }
-
-      .song-item .info {
-        min-width: 0;
-        flex: 1;
-      }
-
-      .song-item .info .name {
-        font-size: 0.875rem;
-        font-weight: 600;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        margin-bottom: 0.125rem;
       }
 
       .song-name-input {
@@ -902,7 +735,7 @@
               data-id="{{ song._id }}"
               data-index="{{ loop.index0 }}"
               draggable="false"
-              onclick="playSongAt({{ loop.index0 }})"
+              onclick="playSongById('{{ song._id }}')"
             >
               <span class="drag-handle" onmousedown="this.closest('.song-item').draggable=true" onmouseup="this.closest('.song-item').draggable=false">⋮⋮</span>
               <span class="number">{{ loop.index0 + 1 }}</span>
@@ -1271,6 +1104,11 @@
         loadSong(index);
       }
 
+      function playSongById(id) {
+        const index = songs.findIndex(s => String(s._id) === String(id));
+        if (index !== -1) loadSong(index);
+      }
+
       // Render song list (not needed anymore - using server-side rendering)
 
       // Filter songs based on search
@@ -1323,8 +1161,9 @@
         document.getElementById('song-title').textContent = song.name;
         document.getElementById('song-artist').textContent = song.artist || 'Unknown Artist';
 
-        document.querySelectorAll('.song-item').forEach((el, i) => {
-          el.classList.toggle('active', i === currentIndex);
+        const currentId = String(song._id);
+        document.querySelectorAll('.song-item').forEach(el => {
+          el.classList.toggle('active', el.dataset.id === currentId);
         });
       }
 
@@ -1497,26 +1336,29 @@
         Promise.all(promises).then(() => location.reload());
       }
 
-      // Drag and drop support
-      document.addEventListener('DOMContentLoaded', () => {
+      // Drag and drop — runs immediately (DOM already ready inside {% if %} block)
+      (() => {
         const container = document.getElementById('song-list');
         if (!container) return;
 
         let draggedElement = null;
+        let didMove = false;
 
         container.addEventListener('dragstart', (e) => {
-          if (!editMode) return;
+          if (!editMode) { e.preventDefault(); return; }
           const row = e.target.closest('.song-item');
           if (!row) return;
           draggedElement = row;
+          didMove = false;
           setTimeout(() => row.style.opacity = '0.4', 0);
         });
 
         container.addEventListener('dragend', (e) => {
           const row = e.target.closest('.song-item');
           if (row) row.style.opacity = '1';
+          if (draggedElement && didMove) saveOrderFromDOM();
           draggedElement = null;
-          saveOrderFromDOM();
+          didMove = false;
         });
 
         container.addEventListener('dragover', (e) => {
@@ -1531,10 +1373,11 @@
           } else {
             container.insertBefore(draggedElement, row.nextSibling);
           }
+          didMove = true;
         });
 
         container.addEventListener('dragenter', (e) => e.preventDefault());
-      });
+      })();
       {% endif %}
     </script>
   </body>
