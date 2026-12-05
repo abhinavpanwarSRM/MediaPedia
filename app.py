@@ -1243,6 +1243,62 @@ def cache_video_id(song_id):
         log.error(f"Error caching video ID: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/authors_choice_music/search_lyrics/<song_id>', methods=['POST'])
+def search_lyrics_video(song_id):
+    """Search for lyrics video when normal video fails"""
+    if author_songs_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    from bson.objectid import ObjectId
+    
+    try:
+        # Get the song
+        song = author_songs_collection.find_one({'_id': ObjectId(song_id)})
+        if not song:
+            return jsonify({'error': 'Song not found'}), 404
+        
+        # Search for lyrics video
+        query = f"{song['name']} lyrics"
+        
+        api_keys = [
+            os.getenv("YOUTUBE_API_KEY_1", ""),
+            os.getenv("YOUTUBE_API_KEY_2", ""),
+            os.getenv("YOUTUBE_API_KEY_3", ""),
+            os.getenv("YOUTUBE_API_KEY_4", ""),
+            os.getenv("YOUTUBE_API_KEY_5", "")
+        ]
+        
+        api_keys = [key for key in api_keys if key]
+        
+        video_id = None
+        for api_key in api_keys:
+            if video_id:
+                break
+            try:
+                url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&q={query}&type=video&maxResults=1&key={api_key}"
+                response = http_requests.get(url, timeout=5)
+                data = response.json()
+                
+                if 'items' in data and len(data['items']) > 0:
+                    video_id = data['items'][0]['id']['videoId']
+                    break
+            except:
+                continue
+        
+        if video_id:
+            # Cache the lyrics video ID
+            author_songs_collection.update_one(
+                {'_id': ObjectId(song_id)},
+                {'$set': {'video_id': video_id}}
+            )
+            return jsonify({'video_id': video_id})
+        else:
+            return jsonify({'error': 'Could not find lyrics video'}), 404
+            
+    except Exception as e:
+        log.error(f"Error searching lyrics video: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/api/authors_choice_music/<song_id>', methods=['DELETE'])
 def delete_author_song(song_id):
     if current_user() != 'abhinav':

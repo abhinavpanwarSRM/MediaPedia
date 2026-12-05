@@ -948,7 +948,8 @@
               playsinline: 1
             },
             events: {
-              onStateChange: onPlayerStateChange
+              onStateChange: onPlayerStateChange,
+              onError: onPlayerError
             }
           });
         }
@@ -1132,6 +1133,55 @@
           isPlaying = false;
           updatePlayIcon(false);
         }
+      }
+
+      function onPlayerError(event) {
+        // Error codes: 2 = invalid param, 5 = HTML5 player error, 
+        // 100 = video not found, 101/150 = embedding not allowed
+        const errorCode = event.data;
+        console.log('Player error:', errorCode);
+        
+        // If embedding is disabled (101/150), try searching with "lyrics"
+        if (errorCode === 101 || errorCode === 150) {
+          const song = songs[currentIndex];
+          if (song && !song.lyrics_fallback_tried) {
+            console.log('Embedding disabled, trying lyrics version...');
+            song.lyrics_fallback_tried = true;
+            retryWithLyrics(song._id, song.name);
+          } else {
+            console.log('Already tried lyrics, skipping to next song');
+            nextSong();
+          }
+        } else {
+          // For other errors, skip to next song
+          console.log('Video error, skipping to next song');
+          nextSong();
+        }
+      }
+
+      function retryWithLyrics(songId, songName) {
+        // Try to find lyrics video
+        fetch(`/api/authors_choice_music/search_lyrics/${songId}`, {
+          method: 'POST'
+        })
+          .then(r => r.json())
+          .then(data => {
+            if (data.video_id) {
+              console.log('Found lyrics video:', data.video_id);
+              const song = songs.find(s => s._id === songId);
+              if (song) {
+                song.video_id = data.video_id;
+              }
+              playVideo(data.video_id);
+            } else {
+              console.log('No lyrics video found, skipping');
+              nextSong();
+            }
+          })
+          .catch(err => {
+            console.error('Lyrics search failed:', err);
+            nextSong();
+          });
       }
 
       function togglePlay() {
