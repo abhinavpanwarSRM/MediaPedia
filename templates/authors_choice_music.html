@@ -982,11 +982,8 @@
         min-height: 56px;
       }
     }
-
-    /* ============================================================
-       ADDED RESPONSIVE CSS FOR ALL DEVICES
-       (No HTML/JS changes; only media queries below)
-       ============================================================ */
+  </style>
+</head>
 
     /* Large desktops / ultrawide */
     @media (min-width: 1600px) {
@@ -2080,7 +2077,7 @@
     }
     
     function updatePositionsAfterMove() {
-      const container = document.getElementById('playlist-songs');
+      const container = document.getElementById('song-list');
       const items = Array.from(container.children);
       
       items.forEach((item, index) => {
