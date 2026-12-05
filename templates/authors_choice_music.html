@@ -1303,6 +1303,11 @@
               e.preventDefault();
               prevSong();
               break;
+            case 'f':
+            case 'F':
+              e.preventDefault();
+              toggleFullscreen();
+              break;
             case '/':
               e.preventDefault();
               document.getElementById('search-input').focus();
@@ -1310,6 +1315,31 @@
           }
         });
       });
+
+      // Fullscreen functionality
+      function toggleFullscreen() {
+        const videoWrapper = document.querySelector('.video-wrapper');
+        
+        if (!document.fullscreenElement) {
+          // Enter fullscreen
+          if (videoWrapper.requestFullscreen) {
+            videoWrapper.requestFullscreen();
+          } else if (videoWrapper.webkitRequestFullscreen) {
+            videoWrapper.webkitRequestFullscreen();
+          } else if (videoWrapper.msRequestFullscreen) {
+            videoWrapper.msRequestFullscreen();
+          }
+        } else {
+          // Exit fullscreen
+          if (document.exitFullscreen) {
+            document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          } else if (document.msExitFullscreen) {
+            document.msExitFullscreen();
+          }
+        }
+      }
 
       {% if username == 'abhinav' %}
       // Admin functionality
