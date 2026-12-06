@@ -644,6 +644,194 @@
         cursor: not-allowed;
       }
 
+      /* Discover Panel */
+      .discover-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(4px);
+        z-index: 999;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+      }
+
+      .discover-overlay.active {
+        opacity: 1;
+        pointer-events: all;
+      }
+
+      .discover-panel {
+        position: fixed;
+        top: 0;
+        right: -450px;
+        width: 450px;
+        height: 100vh;
+        background: var(--bg);
+        border-left: 1px solid var(--border);
+        z-index: 1000;
+        transition: right 0.3s ease;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .discover-panel.active {
+        right: 0;
+      }
+
+      .discover-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1.5rem;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+
+      .discover-header h3 {
+        font-size: 1.5rem;
+        font-weight: 800;
+        margin: 0;
+      }
+
+      .close-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text);
+        font-size: 1.5rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        line-height: 1;
+      }
+
+      .close-btn:hover {
+        background: var(--accent);
+        transform: rotate(90deg);
+      }
+
+      .discover-based-on {
+        padding: 1rem 1.5rem;
+        background: rgba(255, 255, 255, 0.03);
+        border-bottom: 1px solid var(--border);
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+
+      .discover-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem;
+      }
+
+      .discover-item {
+        display: flex;
+        gap: 1rem;
+        padding: 0.75rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.2s;
+        margin-bottom: 0.5rem;
+        border: 1px solid transparent;
+      }
+
+      .discover-item:hover {
+        background: var(--accent);
+        border-color: var(--border);
+      }
+
+      .discover-item-thumbnail {
+        width: 120px;
+        height: 68px;
+        border-radius: 6px;
+        object-fit: cover;
+        flex-shrink: 0;
+      }
+
+      .discover-item-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+      }
+
+      .discover-item-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        margin-bottom: 0.25rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        line-height: 1.3;
+      }
+
+      .discover-item-channel {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .discover-loading {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        color: var(--text-muted);
+      }
+
+      .discover-loading-spinner {
+        width: 40px;
+        height: 40px;
+        border: 3px solid var(--border);
+        border-top-color: var(--text);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1rem;
+      }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+
+      .discover-empty {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        color: var(--text-muted);
+      }
+
+      .discover-empty-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+      }
+
+      /* Mobile adjustments for discover panel */
+      @media (max-width: 768px) {
+        .discover-panel {
+          width: 100%;
+          right: -100%;
+        }
+
+        .discover-item-thumbnail {
+          width: 100px;
+          height: 56px;
+        }
+
+        .discover-item-title {
+          font-size: 0.875rem;
+        }
+      }
+
       .empty-state {
         display: flex;
         flex-direction: column;
@@ -794,6 +982,18 @@
           <div class="player-controls">
             <button
               class="control-btn"
+              onclick="toggleDiscoverPanel()"
+              title="Discover Similar Songs"
+              aria-label="Discover similar songs"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="m21 21-4.35-4.35"/>
+                <circle cx="11" cy="11" r="3"/>
+              </svg>
+            </button>
+            <button
+              class="control-btn"
               onclick="prevSong()"
               title="Previous"
               aria-label="Previous song"
@@ -852,7 +1052,7 @@
                   <path d="M3 6h18M3 12h15M3 18h12"/>
                   <path d="M17 8l3-3 3 3M20 5v14"/>
                 </svg>
-                <span>A-Z</span>
+                <span></span>
               </button>
               <button class="sort-btn" onclick="sortPlaylist('artist')" title="Sort by Artist">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -861,14 +1061,14 @@
                   <line x1="12" y1="19" x2="12" y2="22"/>
                   <line x1="8" y1="22" x2="16" y2="22"/>
                 </svg>
-                <span>Artist</span>
+                <span></span>
               </button>
               <button class="sort-btn" onclick="sortPlaylist('views')" title="Sort by Views">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                   <circle cx="12" cy="12" r="3"/>
                 </svg>
-                <span>Views</span>
+                <span></span>
               </button>
               <button class="sort-btn" onclick="sortPlaylist('plays')" title="Sort by Most Played">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -876,7 +1076,7 @@
                   <circle cx="6" cy="18" r="3"/>
                   <circle cx="18" cy="16" r="3"/>
                 </svg>
-                <span>Plays</span>
+                <span></span>
               </button>
               <button class="sort-btn" onclick="sortPlaylist('original')" title="Original Order">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -884,7 +1084,7 @@
                   <path d="M3 6h18"/>
                   <path d="M3 18h18"/>
                 </svg>
-                <span>Original</span>
+                <span></span>
               </button>
             </div>
           </div>
@@ -1020,6 +1220,25 @@
         </div>
       </div>
     </div>
+
+    <!-- Discover Panel (Slide-in from Right) -->
+    <div class="discover-panel" id="discover-panel">
+      <div class="discover-header">
+        <h3>Discover Similar</h3>
+        <button class="close-btn" onclick="toggleDiscoverPanel()">×</button>
+      </div>
+      
+      <div class="discover-based-on" id="discover-based-on">
+        Loading recommendations...
+      </div>
+      
+      <div class="discover-content" id="discover-content">
+        <!-- Recommendations will be loaded here -->
+      </div>
+    </div>
+
+    <!-- Overlay for discover panel -->
+    <div class="discover-overlay" id="discover-overlay" onclick="toggleDiscoverPanel()"></div>
 
     <script src="https://www.youtube.com/iframe_api"></script>
     <script>
@@ -1628,6 +1847,129 @@
           } else if (document.msExitFullscreen) {
             document.msExitFullscreen();
           }
+        }
+      }
+
+      // Discover Panel functionality
+      let discoverPanelOpen = false;
+      let currentRecommendations = [];
+
+      function toggleDiscoverPanel() {
+        const panel = document.getElementById('discover-panel');
+        const overlay = document.getElementById('discover-overlay');
+        
+        discoverPanelOpen = !discoverPanelOpen;
+        
+        if (discoverPanelOpen) {
+          panel.classList.add('active');
+          overlay.classList.add('active');
+          document.body.style.overflow = 'hidden';
+          
+          // Load recommendations for current song
+          if (songs.length > 0 && currentIndex >= 0) {
+            loadRecommendations(songs[currentIndex]);
+          }
+        } else {
+          panel.classList.remove('active');
+          overlay.classList.remove('active');
+          document.body.style.overflow = '';
+        }
+      }
+
+      async function loadRecommendations(song) {
+        const content = document.getElementById('discover-content');
+        const basedOn = document.getElementById('discover-based-on');
+        
+        // Show loading state
+        content.innerHTML = `
+          <div class="discover-loading">
+            <div class="discover-loading-spinner"></div>
+            <div>Finding similar songs...</div>
+          </div>
+        `;
+        
+        basedOn.textContent = `Based on: ${song.name}`;
+        
+        try {
+          // Fetch recommendations from backend
+          const response = await fetch(`/api/authors_choice_music/recommendations/${song._id}`);
+          const data = await response.json();
+          
+          if (data.recommendations && data.recommendations.length > 0) {
+            currentRecommendations = data.recommendations;
+            renderRecommendations(data.recommendations);
+          } else {
+            content.innerHTML = `
+              <div class="discover-empty">
+                <div class="discover-empty-icon">🎵</div>
+                <div>No recommendations found</div>
+                <div style="font-size: 0.875rem; margin-top: 0.5rem;">Try playing a different song</div>
+              </div>
+            `;
+          }
+        } catch (error) {
+          console.error('Error loading recommendations:', error);
+          content.innerHTML = `
+            <div class="discover-empty">
+              <div class="discover-empty-icon">❌</div>
+              <div>Failed to load recommendations</div>
+              <div style="font-size: 0.875rem; margin-top: 0.5rem;">Please try again later</div>
+            </div>
+          `;
+        }
+      }
+
+      function renderRecommendations(recommendations) {
+        const content = document.getElementById('discover-content');
+        
+        const html = recommendations.map(rec => `
+          <div class="discover-item" onclick="addRecommendedSong('${rec.videoId}', ${JSON.stringify(rec.title).replace(/'/g, "&#39;")}, ${JSON.stringify(rec.channelTitle).replace(/'/g, "&#39;")})">
+            <img 
+              class="discover-item-thumbnail" 
+              src="${rec.thumbnail}"
+              alt="${rec.title}"
+              loading="lazy"
+            />
+            <div class="discover-item-info">
+              <div class="discover-item-title">${rec.title}</div>
+              <div class="discover-item-channel">${rec.channelTitle}</div>
+            </div>
+          </div>
+        `).join('');
+        
+        content.innerHTML = html;
+      }
+
+      async function addRecommendedSong(videoId, title, channelTitle) {
+        if (!IS_ADMIN) {
+          alert('Only admin can add songs');
+          return;
+        }
+
+        try {
+          // Add song to database
+          const response = await fetch('/api/authors_choice_music/add_recommended', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              name: title,
+              artist: channelTitle,
+              video_id: videoId
+            })
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            alert(`Added: ${title}`);
+            // Reload page to show new song
+            setTimeout(() => location.reload(), 500);
+          } else {
+            alert('Failed to add song: ' + (data.error || 'Unknown error'));
+          }
+        } catch (error) {
+          console.error('Error adding song:', error);
+          alert('Failed to add song');
         }
       }
 

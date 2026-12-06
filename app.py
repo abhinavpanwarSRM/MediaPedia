@@ -1346,6 +1346,110 @@ def search_lyrics_video(song_id):
         log.error(f"Error searching lyrics video: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/authors_choice_music/recommendations/<song_id>', methods=['GET'])
+def get_song_recommendations(song_id):
+    """Get YouTube recommendations based on current song's video ID"""
+    if author_songs_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    from bson.objectid import ObjectId
+    
+    try:
+        # Get the song
+        song = author_songs_collection.find_one({'_id': ObjectId(song_id)})
+        if not song:
+            return jsonify({'error': 'Song not found'}), 404
+        
+        video_id = song.get('video_id')
+        if not video_id:
+            return jsonify({'error': 'No video ID cached for this song'}), 400
+        
+        # Get recommendations from YouTube
+        api_keys = [
+            os.getenv("YOUTUBE_API_KEY_1", ""),
+            os.getenv("YOUTUBE_API_KEY_2", ""),
+            os.getenv("YOUTUBE_API_KEY_3", ""),
+            os.getenv("YOUTUBE_API_KEY_4", ""),
+            os.getenv("YOUTUBE_API_KEY_5", "")
+        ]
+        
+        api_keys = [key for key in api_keys if key]
+        
+        recommendations = []
+        
+        for api_key in api_keys:
+            try:
+                # Use relatedToVideoId to get similar videos
+                url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&relatedToVideoId={video_id}&type=video&maxResults=15&key={api_key}"
+                response = http_requests.get(url, timeout=5)
+                data = response.json()
+                
+                if 'items' in data:
+                    for item in data['items']:
+                        snippet = item['snippet']
+                        recommendations.append({
+                            'videoId': item['id']['videoId'],
+                            'title': snippet['title'],
+                            'channelTitle': snippet['channelTitle'],
+                            'thumbnail': snippet['thumbnails']['medium']['url'],
+                            'publishedAt': snippet['publishedAt']
+                        })
+                    break
+            except Exception as e:
+                log.error(f"Error fetching recommendations with key: {e}")
+                continue
+        
+        return jsonify({
+            'success': True,
+            'recommendations': recommendations,
+            'based_on': song['name']
+        })
+        
+    except Exception as e:
+        log.error(f"Error getting recommendations: {e}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/authors_choice_music/add_recommended', methods=['POST'])
+def add_recommended_song():
+    """Add a recommended song to the collection"""
+    if current_user() != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    if author_songs_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    data = request.get_json()
+    name = data.get('name')
+    artist = data.get('artist')
+    video_id = data.get('video_id')
+    
+    if not name or not video_id:
+        return jsonify({'error': 'Missing required fields'}), 400
+    
+    try:
+        # Get current max position
+        last_song = author_songs_collection.find_one(sort=[('position', -1)])
+        next_position = (last_song['position'] + 1) if last_song else 0
+        
+        # Insert the song
+        result = author_songs_collection.insert_one({
+            'name': name,
+            'artist': artist,
+            'video_id': video_id,
+            'position': next_position,
+            'play_count': 0,
+            'view_count': 0,
+            'created_at': datetime.utcnow()
+        })
+        
+        return jsonify({
+            'success': True,
+            'song_id': str(result.inserted_id)
+        })
+        
+    except Exception as e:
+        log.error(f"Error adding recommended song: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/api/authors_choice_music/<song_id>/increment_play', methods=['POST'])
 def increment_play_count(song_id):
     """Increment play count for a song"""
