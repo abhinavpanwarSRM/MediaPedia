@@ -1348,11 +1348,12 @@ def search_lyrics_video(song_id):
 
 @app.route('/api/authors_choice_music/recommendations/<song_id>', methods=['GET'])
 def get_song_recommendations(song_id):
-    """Get YouTube recommendations based on current song's video ID"""
+    """Get YouTube recommendations using oEmbed + Invidious (no API key needed)"""
     if author_songs_collection is None:
         return jsonify({'error': 'DB unavailable'}), 500
     
     from bson.objectid import ObjectId
+    import re as regex
     
     try:
         # Get the song
@@ -1364,40 +1365,114 @@ def get_song_recommendations(song_id):
         if not video_id:
             return jsonify({'error': 'No video ID cached for this song'}), 400
         
-        # Get recommendations from YouTube
-        api_keys = [
-            os.getenv("YOUTUBE_API_KEY_1", ""),
-            os.getenv("YOUTUBE_API_KEY_2", ""),
-            os.getenv("YOUTUBE_API_KEY_3", ""),
-            os.getenv("YOUTUBE_API_KEY_4", ""),
-            os.getenv("YOUTUBE_API_KEY_5", "")
-        ]
-        
-        api_keys = [key for key in api_keys if key]
-        
         recommendations = []
         
-        for api_key in api_keys:
+        # Method 1: Try Invidious API first (has built-in recommendations)
+        invidious_instances = [
+            'https://inv.riverside.rocks',
+            'https://yewtu.be',
+            'https://invidious.snopyta.org',
+            'https://vid.puffyan.us'
+        ]
+        
+        for instance in invidious_instances:
             try:
-                # Use relatedToVideoId to get similar videos
-                url = f"https://www.googleapis.com/youtube/v3/search?part=snippet&relatedToVideoId={video_id}&type=video&maxResults=15&key={api_key}"
-                response = http_requests.get(url, timeout=5)
-                data = response.json()
+                url = f"{instance}/api/v1/videos/{video_id}"
+                response = http_requests.get(url, timeout=8)
                 
-                if 'items' in data:
-                    for item in data['items']:
-                        snippet = item['snippet']
+                if response.status_code == 200:
+                    data = response.json()
+                    related_videos = data.get('recommendedVideos', [])
+                    
+                    for video in related_videos[:15]:
                         recommendations.append({
-                            'videoId': item['id']['videoId'],
-                            'title': snippet['title'],
-                            'channelTitle': snippet['channelTitle'],
-                            'thumbnail': snippet['thumbnails']['medium']['url'],
-                            'publishedAt': snippet['publishedAt']
+                            'videoId': video.get('videoId', ''),
+                            'title': video.get('title', ''),
+                            'channelTitle': video.get('author', ''),
+                            'thumbnail': f"https://img.youtube.com/vi/{video.get('videoId', '')}/mqdefault.jpg",
+                            'publishedAt': ''
                         })
-                    break
+                    
+                    if recommendations:
+                        log.info(f"Got {len(recommendations)} recommendations from Invidious")
+                        break
             except Exception as e:
-                log.error(f"Error fetching recommendations with key: {e}")
+                log.error(f"Invidious instance {instance} failed: {e}")
                 continue
+        
+        # Method 2: Fallback - Use oEmbed to get metadata, then search by artist/song
+        if not recommendations:
+            try:
+                # Get video metadata using oEmbed
+                oembed_url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json"
+                oembed_response = http_requests.get(oembed_url, timeout=5)
+                
+                if oembed_response.status_code == 200:
+                    oembed_data = oembed_response.json()
+                    video_title = oembed_data.get('title', '')
+                    author_name = oembed_data.get('author_name', '')
+                    
+                    # Extract artist name from song data or video title
+                    artist = song.get('artist', '')
+                    if not artist and author_name:
+                        artist = author_name
+                    
+                    # Create search query
+                    if artist:
+                        search_query = f"{artist} songs music"
+                    else:
+                        # Try to extract artist from title (usually "Artist - Song Title" format)
+                        parts = video_title.split('-')
+                        if len(parts) >= 2:
+                            artist = parts[0].strip()
+                            search_query = f"{artist} songs music"
+                        else:
+                            search_query = f"{video_title} similar songs"
+                    
+                    # Search using Invidious
+                    for instance in invidious_instances:
+                        try:
+                            search_url = f"{instance}/api/v1/search"
+                            params = {
+                                'q': search_query,
+                                'type': 'video',
+                                'sort_by': 'relevance'
+                            }
+                            search_response = http_requests.get(search_url, params=params, timeout=8)
+                            
+                            if search_response.status_code == 200:
+                                search_results = search_response.json()
+                                
+                                for video in search_results[:15]:
+                                    # Skip the original video
+                                    if video.get('videoId') == video_id:
+                                        continue
+                                    
+                                    recommendations.append({
+                                        'videoId': video.get('videoId', ''),
+                                        'title': video.get('title', ''),
+                                        'channelTitle': video.get('author', ''),
+                                        'thumbnail': f"https://img.youtube.com/vi/{video.get('videoId', '')}/mqdefault.jpg",
+                                        'publishedAt': ''
+                                    })
+                                
+                                if recommendations:
+                                    log.info(f"Got {len(recommendations)} recommendations from search")
+                                    break
+                        except Exception as e:
+                            log.error(f"Search failed for {instance}: {e}")
+                            continue
+            except Exception as e:
+                log.error(f"oEmbed fallback failed: {e}")
+        
+        # If still no recommendations, return empty with helpful message
+        if not recommendations:
+            return jsonify({
+                'success': True,
+                'recommendations': [],
+                'based_on': song['name'],
+                'message': 'Could not fetch recommendations at this time. Please try again later.'
+            })
         
         return jsonify({
             'success': True,
