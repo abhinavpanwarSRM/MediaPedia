@@ -1252,10 +1252,8 @@
           currentIndex = 0;
           const song = songs[0];
           updateSongInfo(song);
-          document.getElementById('current-title').textContent = 'Ready to Play';
-        } else {
-          document.getElementById('current-title').textContent = 'No songs in playlist';
         }
+        // Keep the original "Author's Choice" title - no need to change it
       }
 
       function loadSong(index) {
