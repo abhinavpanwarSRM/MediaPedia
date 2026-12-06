@@ -870,6 +870,14 @@
                 </svg>
                 <span>Views</span>
               </button>
+              <button class="sort-btn" onclick="sortPlaylist('plays')" title="Sort by Most Played">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 18V5l12-2v13"/>
+                  <circle cx="6" cy="18" r="3"/>
+                  <circle cx="18" cy="16" r="3"/>
+                </svg>
+                <span>Plays</span>
+              </button>
               <button class="sort-btn" onclick="sortPlaylist('original')" title="Original Order">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M3 12h18"/>
@@ -908,6 +916,7 @@
               data-id="{{ song._id }}"
               data-index="{{ loop.index0 }}"
               data-views="{{ song.view_count or 0 }}"
+              data-plays="{{ song.play_count or 0 }}"
               draggable="false"
               onclick="playSongById('{{ song._id }}')"
             >
@@ -1037,6 +1046,9 @@
         const song = songs[index];
 
         updateSongInfo(song);
+        
+        // Increment play count
+        incrementPlayCount(song._id);
 
         // Check if we have cached video_id
         if (song.video_id) {
@@ -1046,6 +1058,34 @@
           console.log('No cached video ID, trying to cache:', song.name);
           cacheAndPlay(song._id, song.name);
         }
+      }
+
+      function incrementPlayCount(songId) {
+        // Increment play count in backend
+        fetch(`/api/authors_choice_music/${songId}/increment_play`, {
+          method: 'POST'
+        })
+          .then(r => r.json())
+          .then(data => {
+            if (data.play_count) {
+              // Update local data
+              const song = songs.find(s => s._id === songId);
+              if (song) {
+                song.play_count = data.play_count;
+              }
+              
+              // Update data-plays attribute
+              const songItem = document.querySelector(`.song-item[data-id="${songId}"]`);
+              if (songItem) {
+                songItem.dataset.plays = data.play_count;
+              }
+              
+              console.log(`Play count updated: ${data.play_count}`);
+            }
+          })
+          .catch(err => {
+            console.error('Error incrementing play count:', err);
+          });
       }
 
       function cacheAndPlay(songId, songName) {
@@ -1457,6 +1497,15 @@
               const viewsA = parseInt(a.dataset.views) || 0;
               const viewsB = parseInt(b.dataset.views) || 0;
               return viewsB - viewsA; // Descending order
+            });
+            break;
+            
+          case 'plays':
+            // Sort by play count (most played first)
+            sortedItems = items.sort((a, b) => {
+              const playsA = parseInt(a.dataset.plays) || 0;
+              const playsB = parseInt(b.dataset.plays) || 0;
+              return playsB - playsA; // Descending order
             });
             break;
             

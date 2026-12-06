@@ -1346,6 +1346,38 @@ def search_lyrics_video(song_id):
         log.error(f"Error searching lyrics video: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/authors_choice_music/<song_id>/increment_play', methods=['POST'])
+def increment_play_count(song_id):
+    """Increment play count for a song"""
+    if author_songs_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    from bson.objectid import ObjectId
+    
+    try:
+        # Increment play count
+        result = author_songs_collection.find_one_and_update(
+            {'_id': ObjectId(song_id)},
+            {
+                '$inc': {'play_count': 1},
+                '$set': {'last_played_at': datetime.utcnow()}
+            },
+            return_document=True
+        )
+        
+        if result:
+            return jsonify({
+                'success': True,
+                'play_count': result.get('play_count', 1),
+                'last_played_at': result.get('last_played_at').isoformat() if result.get('last_played_at') else None
+            })
+        else:
+            return jsonify({'error': 'Song not found'}), 404
+            
+    except Exception as e:
+        log.error(f"Error incrementing play count: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/api/authors_choice_music/<song_id>', methods=['DELETE'])
 def delete_author_song(song_id):
     if current_user() != 'abhinav':
