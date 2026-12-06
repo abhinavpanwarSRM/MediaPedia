@@ -59,38 +59,6 @@ app.permanent_session_lifetime = timedelta(days=30)
 bcrypt = Bcrypt(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
 
-# ===== ML Recommendation Model Loading =====
-ml_df = None
-ml_cosine_sim = None
-
-def load_ml_models():
-    """Load ML recommendation models on startup"""
-    global ml_df, ml_cosine_sim
-    
-    import joblib
-    ml_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ml_recommender')
-    
-    try:
-        df_path = os.path.join(ml_dir, 'df_cleaned.pkl')
-        sim_path = os.path.join(ml_dir, 'cosine_sim.pkl')
-        
-        if os.path.exists(df_path) and os.path.exists(sim_path):
-            print("🔁 Loading ML recommendation models...")
-            ml_df = joblib.load(df_path)
-            ml_cosine_sim = joblib.load(sim_path)
-            print(f"✅ ML models loaded successfully! Dataset: {len(ml_df)} songs")
-            return True
-        else:
-            print("⚠️ ML model files not found. Recommendations will not work.")
-            print("   Run: cd ml_recommender && python setup.py")
-            return False
-    except Exception as e:
-        print(f"❌ Failed to load ML models: {e}")
-        return False
-
-# Load models on startup
-load_ml_models()
-
 MONGO_URI = os.getenv("MONGO_URI", "")
 DB_NAME = "mediapedia"
 
@@ -1380,11 +1348,12 @@ def search_lyrics_video(song_id):
 
 @app.route('/api/authors_choice_music/recommendations/<song_id>', methods=['GET'])
 def get_song_recommendations(song_id):
-    """Get music recommendations using integrated ML model"""
+    """Get music recommendations by scraping YouTube directly (no API key needed)"""
     if author_songs_collection is None:
         return jsonify({'error': 'DB unavailable'}), 500
     
     from bson.objectid import ObjectId
+    import re as regex
     
     try:
         # Get the song
@@ -1394,6 +1363,7 @@ def get_song_recommendations(song_id):
         
         song_name = song.get('name', '')
         artist_name = song.get('artist', '')
+        video_id = song.get('video_id', '')
         
         # Try to extract artist from song name if not stored
         if not artist_name and ' - ' in song_name:
@@ -1403,172 +1373,232 @@ def get_song_recommendations(song_id):
         
         print(f"Getting recommendations for: {artist_name} - {song_name}")
         
-        # Get recommendations from integrated ML model
-        ml_recommendations = get_ml_recommendations(song_name, artist_name, top_n=15)
+        recommendations = []
         
-        if not ml_recommendations:
+        # Method 1: Use yt-dlp library if available (best method)
+        try:
+            import yt_dlp
+            
+            print("Trying yt-dlp method...")
+            
+            if video_id:
+                # Get related videos using yt-dlp
+                ydl_opts = {
+                    'quiet': True,
+                    'no_warnings': True,
+                    'extract_flat': True,
+                    'skip_download': True
+                }
+                
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    # Get video info which includes related videos
+                    info = ydl.extract_info(f'https://www.youtube.com/watch?v={video_id}', download=False)
+                    
+                    # YouTube doesn't always provide related videos in extract_info
+                    # So we'll search instead
+                    if artist_name:
+                        search_queries = [
+                            f"{artist_name} songs",
+                            f"{artist_name} music",
+                            f"{artist_name} official"
+                        ]
+                        
+                        for query in search_queries:
+                            try:
+                                search_results = ydl.extract_info(f'ytsearch15:{query}', download=False)
+                                
+                                if search_results and 'entries' in search_results:
+                                    for entry in search_results['entries']:
+                                        if not entry:
+                                            continue
+                                        
+                                        vid_id = entry.get('id', '')
+                                        if vid_id and vid_id != video_id:
+                                            # Avoid duplicates
+                                            if not any(r['videoId'] == vid_id for r in recommendations):
+                                                recommendations.append({
+                                                    'videoId': vid_id,
+                                                    'title': entry.get('title', ''),
+                                                    'channelTitle': entry.get('uploader', ''),
+                                                    'thumbnail': f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg",
+                                                    'publishedAt': ''
+                                                })
+                                
+                                if len(recommendations) >= 12:
+                                    break
+                            except:
+                                continue
+                
+                if recommendations:
+                    print(f"✓ Got {len(recommendations)} recommendations using yt-dlp")
+                    
+        except ImportError:
+            print("⚠ yt-dlp not installed, trying alternative methods...")
+        except Exception as e:
+            print(f"✗ yt-dlp method failed: {e}")
+        
+        # Method 2: Use Piped API (YouTube frontend)
+        if not recommendations:
+            print("Trying Piped API...")
+            try:
+                piped_instances = [
+                    'https://pipedapi.kavin.rocks',
+                    'https://pipedapi.tokhmi.xyz',
+                    'https://pipedapi.moomoo.me',
+                    'https://pipedapi.adminforge.de'
+                ]
+                
+                # Try to get related videos from current video
+                if video_id:
+                    for instance in piped_instances:
+                        try:
+                            url = f"{instance}/streams/{video_id}"
+                            response = http_requests.get(url, timeout=10)
+                            
+                            if response.status_code == 200:
+                                data = response.json()
+                                related = data.get('relatedStreams', [])
+                                
+                                for item in related[:15]:
+                                    vid_url = item.get('url', '')
+                                    vid_id = ''
+                                    
+                                    if 'v=' in vid_url:
+                                        vid_id = vid_url.split('v=')[1].split('&')[0]
+                                    elif '/watch/' in vid_url:
+                                        vid_id = vid_url.split('/watch/')[1].split('?')[0]
+                                    
+                                    if vid_id and vid_id != video_id:
+                                        if not any(r['videoId'] == vid_id for r in recommendations):
+                                            recommendations.append({
+                                                'videoId': vid_id,
+                                                'title': item.get('title', ''),
+                                                'channelTitle': item.get('uploaderName', ''),
+                                                'thumbnail': item.get('thumbnail', f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg"),
+                                                'publishedAt': ''
+                                            })
+                                
+                                if recommendations:
+                                    print(f"✓ Got {len(recommendations)} from Piped related videos")
+                                    break
+                        except:
+                            continue
+                
+                # If no related videos, search by artist
+                if not recommendations and artist_name:
+                    search_queries = [
+                        f"{artist_name} songs",
+                        f"{artist_name} music video",
+                        f"{artist_name} official"
+                    ]
+                    
+                    for query in search_queries:
+                        for instance in piped_instances:
+                            try:
+                                search_url = f"{instance}/search"
+                                params = {'q': query, 'filter': 'music_songs'}
+                                response = http_requests.get(search_url, params=params, timeout=10)
+                                
+                                if response.status_code == 200:
+                                    results = response.json().get('items', [])
+                                    
+                                    for item in results:
+                                        vid_url = item.get('url', '')
+                                        vid_id = ''
+                                        
+                                        if 'v=' in vid_url:
+                                            vid_id = vid_url.split('v=')[1].split('&')[0]
+                                        elif '/watch/' in vid_url:
+                                            vid_id = vid_url.split('/watch/')[1].split('?')[0]
+                                        
+                                        if vid_id and vid_id != video_id:
+                                            if not any(r['videoId'] == vid_id for r in recommendations):
+                                                recommendations.append({
+                                                    'videoId': vid_id,
+                                                    'title': item.get('title', ''),
+                                                    'channelTitle': item.get('uploaderName', ''),
+                                                    'thumbnail': item.get('thumbnail', f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg"),
+                                                    'publishedAt': ''
+                                                })
+                                    
+                                    if recommendations:
+                                        print(f"✓ Got {len(recommendations)} from Piped search")
+                                        break
+                            except:
+                                continue
+                        
+                        if len(recommendations) >= 12:
+                            break
+                            
+            except Exception as e:
+                print(f"✗ Piped API failed: {e}")
+        
+        # Method 3: Use Invidious API
+        if not recommendations:
+            print("Trying Invidious API...")
+            try:
+                invidious_instances = [
+                    'https://inv.nadeko.net',
+                    'https://yt.artemislena.eu',
+                    'https://invidious.privacydev.net'
+                ]
+                
+                # Search by artist
+                if artist_name:
+                    for instance in invidious_instances:
+                        try:
+                            search_url = f"{instance}/api/v1/search"
+                            params = {
+                                'q': f"{artist_name} songs",
+                                'type': 'video'
+                            }
+                            response = http_requests.get(search_url, params=params, timeout=10)
+                            
+                            if response.status_code == 200:
+                                results = response.json()
+                                
+                                for item in results[:15]:
+                                    vid_id = item.get('videoId', '')
+                                    if vid_id and vid_id != video_id:
+                                        if not any(r['videoId'] == vid_id for r in recommendations):
+                                            recommendations.append({
+                                                'videoId': vid_id,
+                                                'title': item.get('title', ''),
+                                                'channelTitle': item.get('author', ''),
+                                                'thumbnail': f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg",
+                                                'publishedAt': ''
+                                            })
+                                
+                                if recommendations:
+                                    print(f"✓ Got {len(recommendations)} from Invidious")
+                                    break
+                        except:
+                            continue
+                            
+            except Exception as e:
+                print(f"✗ Invidious failed: {e}")
+        
+        # If still no recommendations
+        if not recommendations:
+            print(f"⚠ No recommendations found after all methods")
             return jsonify({
                 'success': True,
                 'recommendations': [],
                 'based_on': song.get('name', ''),
-                'message': 'Song not found in ML recommendation database or ML model not loaded.'
+                'message': 'Could not find similar songs at this time. All recommendation services are unavailable.'
             })
         
-        print(f"✓ Got {len(ml_recommendations)} recommendations from ML model")
-        
-        # For each ML recommendation, search YouTube
-        youtube_recommendations = []
-        for rec in ml_recommendations:
-            rec_artist = rec.get('artist', '')
-            rec_song = rec.get('song', '')
-            
-            if not rec_artist or not rec_song:
-                continue
-            
-            # Search YouTube for this track
-            search_query = f"{rec_artist} {rec_song} official"
-            youtube_result = search_youtube_video(search_query)
-            
-            if youtube_result:
-                youtube_recommendations.append(youtube_result)
-        
-        if youtube_recommendations:
-            print(f"✓ Returning {len(youtube_recommendations)} recommendations")
-            return jsonify({
-                'success': True,
-                'recommendations': youtube_recommendations,
-                'based_on': song.get('name', ''),
-                'source': 'ML Model (Integrated)'
-            })
-        else:
-            return jsonify({
-                'success': True,
-                'recommendations': [],
-                'based_on': song.get('name', ''),
-                'message': 'ML model returned recommendations but could not find YouTube videos for them.'
-            })
+        print(f"✓ Returning {len(recommendations)} recommendations")
+        return jsonify({
+            'success': True,
+            'recommendations': recommendations,
+            'based_on': song.get('name', '')
+        })
         
     except Exception as e:
         print(f"✗ Error getting recommendations: {e}")
         log.error(f"Error getting recommendations: {e}")
         return jsonify({'error': str(e)}), 500
-
-
-def get_ml_recommendations(song_name, artist_name=None, top_n=15):
-    """
-    Get song recommendations from integrated ML model
-    
-    Args:
-        song_name: Name of the song
-        artist_name: Optional artist name for better matching
-        top_n: Number of recommendations to return
-    
-    Returns:
-        List of recommended songs with artist names
-    """
-    global ml_df, ml_cosine_sim
-    
-    if ml_df is None or ml_cosine_sim is None:
-        print("⚠️ ML model not loaded")
-        return None
-    
-    try:
-        # Try to find the song (case-insensitive)
-        if artist_name:
-            # Try matching both song and artist
-            idx = ml_df[
-                (ml_df['song'].str.lower() == song_name.lower()) & 
-                (ml_df['artist'].str.lower() == artist_name.lower())
-            ].index
-            
-            # If not found, try just song name
-            if len(idx) == 0:
-                idx = ml_df[ml_df['song'].str.lower() == song_name.lower()].index
-        else:
-            # Just match song name
-            idx = ml_df[ml_df['song'].str.lower() == song_name.lower()].index
-        
-        # Try partial match if exact match fails
-        if len(idx) == 0:
-            idx = ml_df[ml_df['song'].str.lower().str.contains(song_name.lower(), na=False)].index
-            
-            if len(idx) > 0:
-                idx = [idx[0]]  # Take first match
-        
-        if len(idx) == 0:
-            print(f"⚠️ Song '{song_name}' not found in ML database")
-            return None
-        
-        idx = idx[0]
-        
-        # Get similarity scores
-        sim_scores = list(enumerate(ml_cosine_sim[idx]))
-        sim_scores = sorted(sim_scores, key=lambda x: x[1], reverse=True)[1:top_n + 1]
-        song_indices = [i[0] for i in sim_scores]
-        
-        # Create result list
-        recommendations = []
-        for idx in song_indices:
-            recommendations.append({
-                'artist': ml_df.iloc[idx]['artist'],
-                'song': ml_df.iloc[idx]['song'],
-                'similarity': float(sim_scores[song_indices.index(idx)][1])
-            })
-        
-        return recommendations
-        
-    except Exception as e:
-        print(f"✗ ML recommendation error: {e}")
-        log.error(f"ML recommendation error: {e}")
-        return None
-
-
-def search_youtube_video(query):
-    """Search YouTube using Piped API and return first result"""
-    try:
-        piped_instances = [
-            'https://pipedapi.kavin.rocks',
-            'https://pipedapi.tokhmi.xyz',
-            'https://pipedapi.moomoo.me',
-            'https://pipedapi.adminforge.de'
-        ]
-        
-        for instance in piped_instances:
-            try:
-                search_url = f"{instance}/search"
-                params = {'q': query, 'filter': 'music_songs'}
-                
-                response = http_requests.get(search_url, params=params, timeout=8)
-                
-                if response.status_code == 200:
-                    results = response.json().get('items', [])
-                    
-                    if results:
-                        for item in results:
-                            vid_url = item.get('url', '')
-                            vid_id = ''
-                            
-                            if 'v=' in vid_url:
-                                vid_id = vid_url.split('v=')[1].split('&')[0]
-                            elif '/watch/' in vid_url:
-                                vid_id = vid_url.split('/watch/')[1].split('?')[0]
-                            
-                            if vid_id:
-                                return {
-                                    'videoId': vid_id,
-                                    'title': item.get('title', ''),
-                                    'channelTitle': item.get('uploaderName', ''),
-                                    'thumbnail': item.get('thumbnail', f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg"),
-                                    'publishedAt': ''
-                                }
-            except:
-                continue
-        
-        return None
-        
-    except Exception as e:
-        log.error(f"YouTube search error: {e}")
-        return None
 
 @app.route('/api/authors_choice_music/add_recommended', methods=['POST'])
 def add_recommended_song():

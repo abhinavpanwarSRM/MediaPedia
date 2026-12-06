@@ -9,7 +9,3 @@ requests
 markupsafe
 pywebpush
 Pillow
-# ML Recommendation System
-scikit-learn
-nltk
-joblib
