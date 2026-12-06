@@ -367,12 +367,151 @@
         align-items: center;
         justify-content: space-between;
         margin-bottom: 1rem;
+        gap: 1rem;
+        flex-wrap: wrap;
       }
 
       .playlist-header h2 {
         font-size: 1.5rem;
         font-weight: 800;
         margin: 0;
+      }
+
+      .sort-controls {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+      }
+
+      .sort-btn {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+        padding: 0.5rem 0.75rem;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        transition: all 0.2s;
+        white-space: nowrap;
+      }
+
+      .sort-btn:hover {
+        background: var(--accent);
+        color: var(--text);
+        border-color: var(--text-muted);
+      }
+
+      .sort-btn.active {
+        background: var(--text);
+        color: var(--bg);
+        border-color: var(--text);
+      }
+
+      .sort-btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+      }
+
+      /* Mood Filter Panel */
+      .mood-filter-panel {
+        background: rgba(255, 255, 255, 0.03);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.75rem;
+        margin-bottom: 1rem;
+        animation: slideDown 0.3s ease;
+      }
+
+      @keyframes slideDown {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .mood-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .mood-tag {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 0.5rem 0.875rem;
+        border-radius: 20px;
+        cursor: pointer;
+        font-size: 0.875rem;
+        transition: all 0.2s;
+        white-space: nowrap;
+      }
+
+      .mood-tag:hover {
+        background: var(--accent);
+        border-color: var(--text-muted);
+        transform: translateY(-1px);
+      }
+
+      .mood-tag.active {
+        background: var(--text);
+        color: var(--bg);
+        border-color: var(--text);
+      }
+
+      .mood-tag[data-mood="all"] {
+        font-weight: 600;
+      }
+
+      /* Mood badge on song items */
+      .song-item .mood-badge {
+        display: none;
+        font-size: 0.75rem;
+        padding: 0.25rem 0.5rem;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        margin-left: auto;
+        flex-shrink: 0;
+      }
+
+      .edit-mode .song-item .mood-badge {
+        display: block;
+      }
+
+      /* Mood selector in edit mode */
+      .mood-selector {
+        display: none;
+        margin-top: 0.5rem;
+      }
+
+      .edit-mode .mood-selector {
+        display: block;
+      }
+
+      .mood-selector select {
+        width: 100%;
+        padding: 0.5rem;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        color: var(--text);
+        font-size: 0.875rem;
+        cursor: pointer;
+      }
+
+      .mood-selector select:focus {
+        outline: none;
+        border-color: var(--text);
       }
 
       .search-box {
@@ -598,6 +737,10 @@
         .player-controls { gap: 0.35rem; }
         .control-btn { width: 38px; height: 38px; }
         .playlist-section { height: 55vh; min-height: 280px; }
+        .sort-controls { width: 100%; justify-content: flex-start; overflow-x: auto; }
+        .sort-btn span { display: none; }
+        .sort-btn { padding: 0.5rem; min-width: 36px; }
+        .playlist-header { gap: 0.5rem; }
       }
 
       /* Small phones and up (480px+) */
@@ -757,6 +900,56 @@
         <div class="playlist-section" id="playlist-section">
           <div class="playlist-header">
             <h2>Playlist</h2>
+            <div class="sort-controls">
+              <button class="sort-btn" onclick="sortPlaylist('az')" title="Sort A-Z">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 6h18M3 12h15M3 18h12"/>
+                  <path d="M17 8l3-3 3 3M20 5v14"/>
+                </svg>
+                <span>A-Z</span>
+              </button>
+              <button class="sort-btn" onclick="sortPlaylist('artist')" title="Sort by Artist">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+                  <path d="M19 10v1a7 7 0 0 1-14 0v-1"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                  <line x1="8" y1="22" x2="16" y2="22"/>
+                </svg>
+                <span>Artist</span>
+              </button>
+              <button class="sort-btn" onclick="sortPlaylist('original')" title="Original Order">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 12h18"/>
+                  <path d="M3 6h18"/>
+                  <path d="M3 18h18"/>
+                </svg>
+                <span>Original</span>
+              </button>
+              <button class="sort-btn" onclick="toggleMoodFilter()" title="Filter by Mood" id="mood-filter-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                  <line x1="9" y1="9" x2="9.01" y2="9"/>
+                  <line x1="15" y1="9" x2="15.01" y2="9"/>
+                </svg>
+                <span>Moods</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mood Filter Panel -->
+          <div class="mood-filter-panel" id="mood-filter-panel" style="display: none;">
+            <div class="mood-tags">
+              <button class="mood-tag" data-mood="all" onclick="filterByMood('all')">All</button>
+              <button class="mood-tag" data-mood="happy" onclick="filterByMood('happy')">😊 Happy</button>
+              <button class="mood-tag" data-mood="sad" onclick="filterByMood('sad')">😢 Sad</button>
+              <button class="mood-tag" data-mood="energetic" onclick="filterByMood('energetic')">⚡ Energetic</button>
+              <button class="mood-tag" data-mood="chill" onclick="filterByMood('chill')">😌 Chill</button>
+              <button class="mood-tag" data-mood="romantic" onclick="filterByMood('romantic')">❤️ Romantic</button>
+              <button class="mood-tag" data-mood="party" onclick="filterByMood('party')">🎉 Party</button>
+              <button class="mood-tag" data-mood="workout" onclick="filterByMood('workout')">💪 Workout</button>
+              <button class="mood-tag" data-mood="focus" onclick="filterByMood('focus')">🎯 Focus</button>
+            </div>
           </div>
 
           <div class="search-box">
@@ -807,7 +1000,32 @@
                   onclick="event.stopPropagation()"
                 />
                 <div class="artist">{{ song.artist or 'Unknown Artist' }}</div>
+                <div class="mood-selector">
+                  <select onchange="updateMood(event, '{{ song._id }}')" onclick="event.stopPropagation()">
+                    <option value="">No mood</option>
+                    <option value="happy" {% if song.mood == 'happy' %}selected{% endif %}>😊 Happy</option>
+                    <option value="sad" {% if song.mood == 'sad' %}selected{% endif %}>😢 Sad</option>
+                    <option value="energetic" {% if song.mood == 'energetic' %}selected{% endif %}>⚡ Energetic</option>
+                    <option value="chill" {% if song.mood == 'chill' %}selected{% endif %}>😌 Chill</option>
+                    <option value="romantic" {% if song.mood == 'romantic' %}selected{% endif %}>❤️ Romantic</option>
+                    <option value="party" {% if song.mood == 'party' %}selected{% endif %}>🎉 Party</option>
+                    <option value="workout" {% if song.mood == 'workout' %}selected{% endif %}>💪 Workout</option>
+                    <option value="focus" {% if song.mood == 'focus' %}selected{% endif %}>🎯 Focus</option>
+                  </select>
+                </div>
               </div>
+
+              <span class="mood-badge" data-mood="{{ song.mood or '' }}">
+                {% if song.mood == 'happy' %}😊
+                {% elif song.mood == 'sad' %}😢
+                {% elif song.mood == 'energetic' %}⚡
+                {% elif song.mood == 'chill' %}😌
+                {% elif song.mood == 'romantic' %}❤️
+                {% elif song.mood == 'party' %}🎉
+                {% elif song.mood == 'workout' %}💪
+                {% elif song.mood == 'focus' %}🎯
+                {% endif %}
+              </span>
 
               <div class="song-controls">
                 <button
@@ -1249,6 +1467,202 @@
           header.textContent = 'Playlist';
         }
       }
+
+      // Sort playlist
+      let currentSort = 'original';
+      
+      function sortPlaylist(sortType) {
+        const container = document.getElementById('song-list');
+        const items = Array.from(container.querySelectorAll('.song-item'));
+        
+        // Update active button
+        document.querySelectorAll('.sort-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.closest('.sort-btn').classList.add('active');
+        
+        currentSort = sortType;
+        
+        let sortedItems;
+        
+        switch(sortType) {
+          case 'az':
+            // Sort alphabetically by song name
+            sortedItems = items.sort((a, b) => {
+              const nameA = a.querySelector('.name')?.textContent.toLowerCase() || '';
+              const nameB = b.querySelector('.name')?.textContent.toLowerCase() || '';
+              return nameA.localeCompare(nameB);
+            });
+            break;
+            
+          case 'artist':
+            // Sort by artist name
+            sortedItems = items.sort((a, b) => {
+              const artistA = a.querySelector('.artist')?.textContent.toLowerCase() || 'zzz';
+              const artistB = b.querySelector('.artist')?.textContent.toLowerCase() || 'zzz';
+              
+              // If artists are the same, sort by song name
+              if (artistA === artistB) {
+                const nameA = a.querySelector('.name')?.textContent.toLowerCase() || '';
+                const nameB = b.querySelector('.name')?.textContent.toLowerCase() || '';
+                return nameA.localeCompare(nameB);
+              }
+              
+              return artistA.localeCompare(artistB);
+            });
+            break;
+            
+          case 'mood':
+            // Sort by mood, then by song name
+            const moodOrder = ['party', 'energetic', 'workout', 'happy', 'romantic', 'chill', 'focus', 'sad', ''];
+            sortedItems = items.sort((a, b) => {
+              const moodA = a.querySelector('.mood-badge')?.dataset.mood || '';
+              const moodB = b.querySelector('.mood-badge')?.dataset.mood || '';
+              
+              const orderA = moodOrder.indexOf(moodA);
+              const orderB = moodOrder.indexOf(moodB);
+              
+              if (orderA !== orderB) {
+                return orderA - orderB;
+              }
+              
+              // Same mood, sort by name
+              const nameA = a.querySelector('.name')?.textContent.toLowerCase() || '';
+              const nameB = b.querySelector('.name')?.textContent.toLowerCase() || '';
+              return nameA.localeCompare(nameB);
+            });
+            break;
+            
+          case 'original':
+            // Sort by original position (data-index)
+            sortedItems = items.sort((a, b) => {
+              const posA = parseInt(a.dataset.index) || 0;
+              const posB = parseInt(b.dataset.index) || 0;
+              return posA - posB;
+            });
+            break;
+            
+          default:
+            sortedItems = items;
+        }
+        
+        // Clear and re-append in sorted order
+        container.innerHTML = '';
+        sortedItems.forEach(item => container.appendChild(item));
+        
+        // Update song numbers to match new visual order
+        updateSongNumbers();
+      }
+      
+      function updateSongNumbers() {
+        const items = document.querySelectorAll('.song-item');
+        items.forEach((item, index) => {
+          const numberSpan = item.querySelector('.number');
+          if (numberSpan) {
+            numberSpan.textContent = index + 1;
+          }
+        });
+      }
+
+      // Mood filtering
+      let currentMoodFilter = 'all';
+
+      function toggleMoodFilter() {
+        const panel = document.getElementById('mood-filter-panel');
+        const btn = document.getElementById('mood-filter-btn');
+        
+        if (panel.style.display === 'none') {
+          panel.style.display = 'block';
+          btn.classList.add('active');
+        } else {
+          panel.style.display = 'none';
+          btn.classList.remove('active');
+          // Reset to all if closing
+          if (currentMoodFilter !== 'all') {
+            filterByMood('all');
+          }
+        }
+      }
+
+      function filterByMood(mood) {
+        currentMoodFilter = mood;
+        
+        // Update active mood tag
+        document.querySelectorAll('.mood-tag').forEach(tag => {
+          tag.classList.toggle('active', tag.dataset.mood === mood);
+        });
+        
+        // Filter songs
+        const items = document.querySelectorAll('.song-item');
+        let visibleCount = 0;
+        
+        items.forEach(item => {
+          const songMood = item.querySelector('.mood-badge')?.dataset.mood || '';
+          
+          if (mood === 'all' || songMood === mood) {
+            item.style.display = 'flex';
+            visibleCount++;
+          } else {
+            item.style.display = 'none';
+          }
+        });
+        
+        // Update header
+        const header = document.querySelector('.playlist-header h2');
+        if (mood === 'all') {
+          header.textContent = 'Playlist';
+        } else {
+          const moodEmojis = {
+            happy: '😊',
+            sad: '😢',
+            energetic: '⚡',
+            chill: '😌',
+            romantic: '❤️',
+            party: '🎉',
+            workout: '💪',
+            focus: '🎯'
+          };
+          header.textContent = `Playlist (${visibleCount} ${moodEmojis[mood] || ''})`;
+        }
+      }
+
+      {% if username == 'abhinav' %}
+      // Update mood for a song
+      function updateMood(event, songId) {
+        event.stopPropagation();
+        const mood = event.target.value;
+        
+        fetch(`/api/authors_choice_music/${songId}`, {
+          method: 'PATCH',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({mood: mood})
+        })
+        .then(r => r.json())
+        .then(() => {
+          // Update the mood badge
+          const item = event.target.closest('.song-item');
+          const badge = item.querySelector('.mood-badge');
+          badge.dataset.mood = mood;
+          
+          const moodEmojis = {
+            happy: '😊',
+            sad: '😢',
+            energetic: '⚡',
+            chill: '😌',
+            romantic: '❤️',
+            party: '🎉',
+            workout: '💪',
+            focus: '🎯'
+          };
+          
+          badge.textContent = moodEmojis[mood] || '';
+          
+          console.log(`Updated mood to: ${mood}`);
+        })
+        .catch(err => {
+          console.error('Error updating mood:', err);
+          alert('Failed to update mood');
+        });
+      }
+      {% endif %}
 
       function clearSearch() {
         const searchInput = document.getElementById('search-input');

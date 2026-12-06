@@ -1330,6 +1330,8 @@ def update_author_song(song_id):
         update_fields['video_id'] = None
     if 'position' in data:
         update_fields['position'] = data['position']
+    if 'mood' in data:
+        update_fields['mood'] = data['mood']
     
     if not update_fields:
         return jsonify({'error': 'No fields to update'}), 400
