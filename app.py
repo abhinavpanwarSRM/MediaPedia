@@ -1191,7 +1191,11 @@ def cache_video_id(song_id):
         
         # If already cached, return it
         if song.get('video_id'):
-            return jsonify({'video_id': song['video_id'], 'cached': True})
+            return jsonify({
+                'video_id': song['video_id'], 
+                'cached': True,
+                'view_count': song.get('view_count', 0)
+            })
         
         # Search for video ID
         query = song['name']
@@ -1214,6 +1218,8 @@ def cache_video_id(song_id):
         ]
         
         video_id = None
+        view_count = 0
+        
         for api_key in api_keys:
             if video_id:
                 break
@@ -1225,17 +1231,37 @@ def cache_video_id(song_id):
                     
                     if 'items' in data and len(data['items']) > 0:
                         video_id = data['items'][0]['id']['videoId']
+                        
+                        # Fetch video statistics (view count)
+                        try:
+                            stats_url = f"https://www.googleapis.com/youtube/v3/videos?part=statistics&id={video_id}&key={api_key}"
+                            stats_response = http_requests.get(stats_url, timeout=5)
+                            stats_data = stats_response.json()
+                            
+                            if 'items' in stats_data and len(stats_data['items']) > 0:
+                                view_count = int(stats_data['items'][0]['statistics'].get('viewCount', 0))
+                        except:
+                            view_count = 0
+                        
                         break
                 except:
                     continue
         
         if video_id:
-            # Cache the video ID
+            # Cache the video ID and view count
             author_songs_collection.update_one(
                 {'_id': ObjectId(song_id)},
-                {'$set': {'video_id': video_id}}
+                {'$set': {
+                    'video_id': video_id,
+                    'view_count': view_count,
+                    'views_updated_at': datetime.utcnow()
+                }}
             )
-            return jsonify({'video_id': video_id, 'cached': False})
+            return jsonify({
+                'video_id': video_id, 
+                'cached': False,
+                'view_count': view_count
+            })
         else:
             return jsonify({'error': 'Could not find video'}, 404)
             
@@ -1271,6 +1297,8 @@ def search_lyrics_video(song_id):
         api_keys = [key for key in api_keys if key]
         
         video_id = None
+        view_count = 0
+        
         for api_key in api_keys:
             if video_id:
                 break
@@ -1281,17 +1309,36 @@ def search_lyrics_video(song_id):
                 
                 if 'items' in data and len(data['items']) > 0:
                     video_id = data['items'][0]['id']['videoId']
+                    
+                    # Fetch video statistics (view count)
+                    try:
+                        stats_url = f"https://www.googleapis.com/youtube/v3/videos?part=statistics&id={video_id}&key={api_key}"
+                        stats_response = http_requests.get(stats_url, timeout=5)
+                        stats_data = stats_response.json()
+                        
+                        if 'items' in stats_data and len(stats_data['items']) > 0:
+                            view_count = int(stats_data['items'][0]['statistics'].get('viewCount', 0))
+                    except:
+                        view_count = 0
+                    
                     break
             except:
                 continue
         
         if video_id:
-            # Cache the lyrics video ID
+            # Cache the lyrics video ID and view count
             author_songs_collection.update_one(
                 {'_id': ObjectId(song_id)},
-                {'$set': {'video_id': video_id}}
+                {'$set': {
+                    'video_id': video_id,
+                    'view_count': view_count,
+                    'views_updated_at': datetime.utcnow()
+                }}
             )
-            return jsonify({'video_id': video_id})
+            return jsonify({
+                'video_id': video_id,
+                'view_count': view_count
+            })
         else:
             return jsonify({'error': 'Could not find lyrics video'}), 404
             

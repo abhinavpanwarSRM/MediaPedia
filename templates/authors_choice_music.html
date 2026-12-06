@@ -819,6 +819,13 @@
                 </svg>
                 <span>Artist</span>
               </button>
+              <button class="sort-btn" onclick="sortPlaylist('views')" title="Sort by Views">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span>Views</span>
+              </button>
               <button class="sort-btn" onclick="sortPlaylist('original')" title="Original Order">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M3 12h18"/>
@@ -856,6 +863,7 @@
               class="song-item"
               data-id="{{ song._id }}"
               data-index="{{ loop.index0 }}"
+              data-views="{{ song.view_count or 0 }}"
               draggable="false"
               onclick="playSongById('{{ song._id }}')"
             >
@@ -983,11 +991,19 @@
           .then(r => r.json())
           .then(data => {
             if (data.video_id) {
-              console.log('Got video ID:', data.video_id, 'Cached:', data.cached);
+              console.log('Got video ID:', data.video_id, 'Cached:', data.cached, 'Views:', data.view_count);
               const song = songs.find(s => s._id === songId);
               if (song) {
                 song.video_id = data.video_id;
+                song.view_count = data.view_count || 0;
               }
+              
+              // Update data-views attribute on song item
+              const songItem = document.querySelector(`.song-item[data-id="${songId}"]`);
+              if (songItem && data.view_count) {
+                songItem.dataset.views = data.view_count;
+              }
+              
               playVideo(data.video_id);
             } else {
               console.log('Could not get video ID');
@@ -1238,11 +1254,19 @@
           .then(r => r.json())
           .then(data => {
             if (data.video_id) {
-              console.log('Found lyrics video:', data.video_id);
+              console.log('Found lyrics video:', data.video_id, 'Views:', data.view_count);
               const song = songs.find(s => s._id === songId);
               if (song) {
                 song.video_id = data.video_id;
+                song.view_count = data.view_count || 0;
               }
+              
+              // Update data-views attribute on song item
+              const songItem = document.querySelector(`.song-item[data-id="${songId}"]`);
+              if (songItem && data.view_count) {
+                songItem.dataset.views = data.view_count;
+              }
+              
               playVideo(data.video_id);
             } else {
               console.log('No lyrics video found, skipping');
@@ -1363,11 +1387,20 @@
             });
             break;
             
+          case 'views':
+            // Sort by view count (highest first)
+            sortedItems = items.sort((a, b) => {
+              const viewsA = parseInt(a.dataset.views) || 0;
+              const viewsB = parseInt(b.dataset.views) || 0;
+              return viewsB - viewsA; // Descending order
+            });
+            break;
+            
           case 'original':
             // Sort by original position (data-index)
             sortedItems = items.sort((a, b) => {
               const posA = parseInt(a.dataset.index) || 0;
-              const posB = parseInt(a.dataset.index) || 0;
+              const posB = parseInt(b.dataset.index) || 0;
               return posA - posB;
             });
             break;
