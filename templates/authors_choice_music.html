@@ -601,6 +601,49 @@
         opacity: 0.9;
       }
 
+      /* Refresh Progress */
+      .refresh-progress {
+        margin-top: 1rem;
+        padding: 1rem;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        animation: slideDown 0.3s ease;
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 8px;
+        background: var(--bg-secondary);
+        border-radius: 4px;
+        overflow: hidden;
+        margin-bottom: 0.5rem;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+        border-radius: 4px;
+        transition: width 0.3s ease;
+        width: 0%;
+      }
+
+      .progress-text {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        text-align: center;
+      }
+
+      .admin-btn svg {
+        display: inline-block;
+        vertical-align: middle;
+      }
+
+      #refresh-all-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
       .empty-state {
         display: flex;
         flex-direction: column;
@@ -942,6 +985,27 @@
             >
               Edit
             </button>
+            <button
+              class="admin-btn"
+              id="refresh-all-btn"
+              onclick="refreshAllVideos()"
+              title="Fetch all video IDs, thumbnails and views"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: inline-block; vertical-align: middle; margin-right: 4px;">
+                <polyline points="23 4 23 10 17 10"/>
+                <polyline points="1 20 1 14 7 14"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+              Refresh All
+            </button>
+          </div>
+          
+          <!-- Progress indicator for refresh -->
+          <div class="refresh-progress" id="refresh-progress" style="display: none;">
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="progress-text" id="progress-text">Fetching videos... 0 / 0</div>
           </div>
           {% endif %}
         </div>
@@ -1521,6 +1585,7 @@
       {% if username == 'abhinav' %}
       // Admin functionality
       let editMode = false;
+      let isRefreshing = false;
 
       function toggleEditMode() {
         editMode = !editMode;
@@ -1536,6 +1601,93 @@
           btn.textContent = 'Edit';
           btn.classList.remove('primary');
         }
+      }
+
+      async function refreshAllVideos() {
+        if (isRefreshing) {
+          alert('Refresh already in progress!');
+          return;
+        }
+
+        if (!confirm(`This will fetch video IDs, thumbnails, and views for all ${songs.length} songs. This may take a few minutes. Continue?`)) {
+          return;
+        }
+
+        isRefreshing = true;
+        const btn = document.getElementById('refresh-all-btn');
+        const progressDiv = document.getElementById('refresh-progress');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+
+        // Disable button and show progress
+        btn.disabled = true;
+        progressDiv.style.display = 'block';
+
+        let completed = 0;
+        const total = songs.length;
+
+        for (let i = 0; i < songs.length; i++) {
+          const song = songs[i];
+          
+          // Update progress text
+          progressText.textContent = `Fetching videos... ${completed} / ${total} - ${song.name.substring(0, 50)}...`;
+          
+          try {
+            // Fetch video ID and views for this song
+            const response = await fetch(`/api/authors_choice_music/cache_video/${song._id}`, {
+              method: 'POST'
+            });
+            
+            const data = await response.json();
+            
+            if (data.video_id) {
+              // Update song data
+              song.video_id = data.video_id;
+              song.view_count = data.view_count || 0;
+              
+              // Update thumbnail
+              const songItem = document.querySelector(`.song-item[data-id="${song._id}"]`);
+              if (songItem) {
+                const thumbnail = songItem.querySelector('.thumbnail');
+                if (thumbnail) {
+                  thumbnail.src = `https://img.youtube.com/vi/${data.video_id}/default.jpg`;
+                }
+                // Update views data attribute
+                songItem.dataset.views = data.view_count || 0;
+              }
+              
+              console.log(`✓ ${i + 1}/${total}: ${song.name} - ${data.view_count} views`);
+            } else {
+              console.log(`✗ ${i + 1}/${total}: ${song.name} - not found`);
+            }
+          } catch (error) {
+            console.error(`Error fetching ${song.name}:`, error);
+          }
+          
+          completed++;
+          
+          // Update progress bar
+          const percentage = (completed / total) * 100;
+          progressFill.style.width = `${percentage}%`;
+          
+          // Small delay to avoid rate limiting
+          if (i < songs.length - 1) {
+            await new Promise(resolve => setTimeout(resolve, 200));
+          }
+        }
+
+        // Complete
+        progressText.textContent = `✓ Complete! Fetched ${completed} / ${total} videos`;
+        btn.disabled = false;
+        isRefreshing = false;
+
+        // Hide progress after 3 seconds
+        setTimeout(() => {
+          progressDiv.style.display = 'none';
+          progressFill.style.width = '0%';
+        }, 3000);
+
+        alert(`Refresh complete! Successfully fetched data for ${completed} songs.`);
       }
 
       function addSongs() {
