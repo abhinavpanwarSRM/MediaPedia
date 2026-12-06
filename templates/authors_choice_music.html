@@ -682,10 +682,11 @@
         .player-controls { gap: 0.35rem; }
         .control-btn { width: 38px; height: 38px; }
         .playlist-section { height: 55vh; min-height: 280px; }
-        .sort-controls { width: 100%; justify-content: flex-start; overflow-x: auto; }
+        .playlist-header { gap: 0.5rem; flex-wrap: nowrap; }
+        .playlist-header h2 { font-size: 1.2rem; white-space: nowrap; }
+        .sort-controls { flex-wrap: nowrap; overflow-x: auto; gap: 0.35rem; }
         .sort-btn span { display: none; }
-        .sort-btn { padding: 0.5rem; min-width: 36px; }
-        .playlist-header { gap: 0.5rem; }
+        .sort-btn { padding: 0.5rem; min-width: 36px; flex-shrink: 0; }
       }
 
       /* Small phones and up (480px+) */
@@ -996,7 +997,6 @@
                 <polyline points="1 20 1 14 7 14"/>
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
               </svg>
-              Refresh All
             </button>
           </div>
           
