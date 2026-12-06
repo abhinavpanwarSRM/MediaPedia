@@ -1348,7 +1348,7 @@ def search_lyrics_video(song_id):
 
 @app.route('/api/authors_choice_music/recommendations/<song_id>', methods=['GET'])
 def get_song_recommendations(song_id):
-    """Get YouTube recommendations using oEmbed + Invidious (no API key needed)"""
+    """Get YouTube recommendations using YouTube's internal Innertube API (no key needed)"""
     if author_songs_collection is None:
         return jsonify({'error': 'DB unavailable'}), 500
     
@@ -1367,106 +1367,172 @@ def get_song_recommendations(song_id):
         
         recommendations = []
         
-        # Method 1: Try Invidious API first (has built-in recommendations)
-        invidious_instances = [
-            'https://inv.riverside.rocks',
-            'https://yewtu.be',
-            'https://invidious.snopyta.org',
-            'https://vid.puffyan.us'
-        ]
-        
-        for instance in invidious_instances:
-            try:
-                url = f"{instance}/api/v1/videos/{video_id}"
-                response = http_requests.get(url, timeout=8)
+        # Method 1: YouTube Innertube API (YouTube's internal API - most reliable)
+        try:
+            print(f"Trying YouTube Innertube API for video: {video_id}")
+            
+            innertube_url = "https://www.youtube.com/youtubei/v1/next"
+            
+            payload = {
+                "context": {
+                    "client": {
+                        "clientName": "WEB",
+                        "clientVersion": "2.20231201.01.00"
+                    }
+                },
+                "videoId": video_id
+            }
+            
+            headers = {
+                'Content-Type': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            }
+            
+            response = http_requests.post(innertube_url, json=payload, headers=headers, timeout=10)
+            print(f"Innertube response status: {response.status_code}")
+            
+            if response.status_code == 200:
+                data = response.json()
                 
-                if response.status_code == 200:
-                    data = response.json()
-                    related_videos = data.get('recommendedVideos', [])
+                # Navigate through the complex nested structure
+                contents = data.get('contents', {})
+                two_column = contents.get('twoColumnWatchNextResults', {})
+                secondary_results = two_column.get('secondaryResults', {})
+                results = secondary_results.get('secondaryResults', {}).get('results', [])
+                
+                print(f"Found {len(results)} results in Innertube response")
+                
+                for item in results:
+                    compact_video = item.get('compactVideoRenderer', {})
+                    if not compact_video:
+                        continue
                     
-                    for video in related_videos[:15]:
-                        recommendations.append({
-                            'videoId': video.get('videoId', ''),
-                            'title': video.get('title', ''),
-                            'channelTitle': video.get('author', ''),
-                            'thumbnail': f"https://img.youtube.com/vi/{video.get('videoId', '')}/mqdefault.jpg",
-                            'publishedAt': ''
-                        })
+                    vid_id = compact_video.get('videoId', '')
+                    if not vid_id or vid_id == video_id:
+                        continue
                     
-                    if recommendations:
-                        log.info(f"Got {len(recommendations)} recommendations from Invidious")
-                        break
-            except Exception as e:
-                log.error(f"Invidious instance {instance} failed: {e}")
-                continue
+                    title_runs = compact_video.get('title', {}).get('simpleText', '')
+                    if not title_runs:
+                        title_runs = compact_video.get('title', {}).get('runs', [{}])[0].get('text', '')
+                    
+                    channel_name = ''
+                    long_byline = compact_video.get('longBylineText', {}).get('runs', [])
+                    if long_byline:
+                        channel_name = long_byline[0].get('text', '')
+                    
+                    thumbnail_url = f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg"
+                    thumbnails = compact_video.get('thumbnail', {}).get('thumbnails', [])
+                    if thumbnails:
+                        thumbnail_url = thumbnails[-1].get('url', thumbnail_url)
+                    
+                    recommendations.append({
+                        'videoId': vid_id,
+                        'title': title_runs,
+                        'channelTitle': channel_name,
+                        'thumbnail': thumbnail_url,
+                        'publishedAt': ''
+                    })
+                
+                if recommendations:
+                    print(f"✓ Got {len(recommendations)} recommendations from Innertube")
+        except Exception as e:
+            print(f"✗ Innertube API failed: {e}")
+            log.error(f"Innertube API error: {e}")
         
-        # Method 2: Fallback - Use oEmbed to get metadata, then search by artist/song
+        # Method 2: Fallback - Try Piped API (another YouTube frontend)
         if not recommendations:
-            try:
-                # Get video metadata using oEmbed
-                oembed_url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json"
-                oembed_response = http_requests.get(oembed_url, timeout=5)
-                
-                if oembed_response.status_code == 200:
-                    oembed_data = oembed_response.json()
-                    video_title = oembed_data.get('title', '')
-                    author_name = oembed_data.get('author_name', '')
+            print("Trying Piped API as fallback...")
+            piped_instances = [
+                'https://pipedapi.kavin.rocks',
+                'https://pipedapi.tokhmi.xyz',
+                'https://pipedapi.moomoo.me'
+            ]
+            
+            for instance in piped_instances:
+                try:
+                    url = f"{instance}/streams/{video_id}"
+                    print(f"Trying Piped: {url}")
+                    response = http_requests.get(url, timeout=10)
                     
-                    # Extract artist name from song data or video title
-                    artist = song.get('artist', '')
-                    if not artist and author_name:
-                        artist = author_name
-                    
-                    # Create search query
-                    if artist:
-                        search_query = f"{artist} songs music"
-                    else:
-                        # Try to extract artist from title (usually "Artist - Song Title" format)
-                        parts = video_title.split('-')
-                        if len(parts) >= 2:
-                            artist = parts[0].strip()
-                            search_query = f"{artist} songs music"
-                        else:
-                            search_query = f"{video_title} similar songs"
-                    
-                    # Search using Invidious
-                    for instance in invidious_instances:
-                        try:
-                            search_url = f"{instance}/api/v1/search"
-                            params = {
-                                'q': search_query,
-                                'type': 'video',
-                                'sort_by': 'relevance'
-                            }
-                            search_response = http_requests.get(search_url, params=params, timeout=8)
+                    if response.status_code == 200:
+                        data = response.json()
+                        related_streams = data.get('relatedStreams', [])
+                        
+                        print(f"Found {len(related_streams)} related streams")
+                        
+                        for stream in related_streams[:15]:
+                            vid_url = stream.get('url', '')
+                            # Extract video ID from URL like "/watch?v=VIDEO_ID"
+                            vid_id = ''
+                            if 'v=' in vid_url:
+                                vid_id = vid_url.split('v=')[1].split('&')[0]
+                            elif '/watch/' in vid_url:
+                                vid_id = vid_url.split('/watch/')[1].split('?')[0]
                             
-                            if search_response.status_code == 200:
-                                search_results = search_response.json()
+                            if vid_id and vid_id != video_id:
+                                recommendations.append({
+                                    'videoId': vid_id,
+                                    'title': stream.get('title', ''),
+                                    'channelTitle': stream.get('uploaderName', ''),
+                                    'thumbnail': stream.get('thumbnail', f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg"),
+                                    'publishedAt': ''
+                                })
+                        
+                        if recommendations:
+                            print(f"✓ Got {len(recommendations)} recommendations from Piped ({instance})")
+                            break
+                except Exception as e:
+                    print(f"✗ Piped instance {instance} failed: {e}")
+                    continue
+        
+        # Method 3: Last resort - Search by artist name
+        if not recommendations:
+            print("Trying search fallback...")
+            try:
+                artist = song.get('artist', '')
+                song_name = song.get('name', '')
+                
+                if artist:
+                    search_query = f"{artist} songs"
+                    
+                    # Try Piped search
+                    for instance in piped_instances:
+                        try:
+                            search_url = f"{instance}/search"
+                            params = {'q': search_query, 'filter': 'music_songs'}
+                            response = http_requests.get(search_url, params=params, timeout=10)
+                            
+                            if response.status_code == 200:
+                                results = response.json().get('items', [])
                                 
-                                for video in search_results[:15]:
-                                    # Skip the original video
-                                    if video.get('videoId') == video_id:
-                                        continue
+                                for item in results[:15]:
+                                    vid_url = item.get('url', '')
+                                    vid_id = ''
+                                    if 'v=' in vid_url:
+                                        vid_id = vid_url.split('v=')[1].split('&')[0]
+                                    elif '/watch/' in vid_url:
+                                        vid_id = vid_url.split('/watch/')[1].split('?')[0]
                                     
-                                    recommendations.append({
-                                        'videoId': video.get('videoId', ''),
-                                        'title': video.get('title', ''),
-                                        'channelTitle': video.get('author', ''),
-                                        'thumbnail': f"https://img.youtube.com/vi/{video.get('videoId', '')}/mqdefault.jpg",
-                                        'publishedAt': ''
-                                    })
+                                    if vid_id and vid_id != video_id:
+                                        recommendations.append({
+                                            'videoId': vid_id,
+                                            'title': item.get('title', ''),
+                                            'channelTitle': item.get('uploaderName', ''),
+                                            'thumbnail': item.get('thumbnail', f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg"),
+                                            'publishedAt': ''
+                                        })
                                 
                                 if recommendations:
-                                    log.info(f"Got {len(recommendations)} recommendations from search")
+                                    print(f"✓ Got {len(recommendations)} from search")
                                     break
                         except Exception as e:
-                            log.error(f"Search failed for {instance}: {e}")
                             continue
             except Exception as e:
-                log.error(f"oEmbed fallback failed: {e}")
+                print(f"✗ Search fallback failed: {e}")
         
         # If still no recommendations, return empty with helpful message
         if not recommendations:
+            print(f"⚠ No recommendations found after trying all methods")
             return jsonify({
                 'success': True,
                 'recommendations': [],
@@ -1474,6 +1540,7 @@ def get_song_recommendations(song_id):
                 'message': 'Could not fetch recommendations at this time. Please try again later.'
             })
         
+        print(f"✓ Returning {len(recommendations)} recommendations")
         return jsonify({
             'success': True,
             'recommendations': recommendations,
@@ -1481,6 +1548,7 @@ def get_song_recommendations(song_id):
         })
         
     except Exception as e:
+        print(f"✗ Error getting recommendations: {e}")
         log.error(f"Error getting recommendations: {e}")
         return jsonify({'error': str(e)}), 500
 
