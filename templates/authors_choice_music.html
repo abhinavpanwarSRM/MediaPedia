@@ -1253,7 +1253,11 @@
       // YouTube IFrame API
       function onYouTubeIframeAPIReady() {
         if (songs.length > 0) {
-          loadSong(0);
+          // Just show the first song info, don't play it
+          currentIndex = 0;
+          const song = songs[0];
+          updateSongInfo(song);
+          document.getElementById('current-title').textContent = 'Ready to Play';
         } else {
           document.getElementById('current-title').textContent = 'No songs in playlist';
         }
@@ -1603,7 +1607,14 @@
       }
 
       function togglePlay() {
-        if (!player) return;
+        if (!player) {
+          // If no player exists yet, load the first song
+          if (songs.length > 0) {
+            loadSong(currentIndex);
+          }
+          return;
+        }
+        
         if (isPlaying) {
           player.pauseVideo();
         } else {
