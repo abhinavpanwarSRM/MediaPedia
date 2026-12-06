@@ -1897,9 +1897,53 @@
         basedOn.textContent = `Based on: ${song.name}`;
         
         try {
+          // Check if song has video_id, if not cache it first
+          if (!song.video_id) {
+            console.log('No video_id cached, fetching first...');
+            content.innerHTML = `
+              <div class="discover-loading">
+                <div class="discover-loading-spinner"></div>
+                <div>Preparing song data...</div>
+              </div>
+            `;
+            
+            // Cache the video first
+            const cacheResponse = await fetch(`/api/authors_choice_music/cache_video/${song._id}`, {
+              method: 'POST'
+            });
+            const cacheData = await cacheResponse.json();
+            
+            if (cacheData.video_id) {
+              song.video_id = cacheData.video_id;
+              song.view_count = cacheData.view_count || 0;
+              console.log('Video cached successfully:', cacheData.video_id);
+              
+              // Update the song in the songs array
+              const songIndex = songs.findIndex(s => s._id === song._id);
+              if (songIndex !== -1) {
+                songs[songIndex].video_id = cacheData.video_id;
+                songs[songIndex].view_count = cacheData.view_count || 0;
+              }
+            } else {
+              throw new Error('Could not find video for this song');
+            }
+            
+            // Show "finding similar songs" again
+            content.innerHTML = `
+              <div class="discover-loading">
+                <div class="discover-loading-spinner"></div>
+                <div>Finding similar songs...</div>
+              </div>
+            `;
+          }
+          
           // Fetch recommendations from backend
           const response = await fetch(`/api/authors_choice_music/recommendations/${song._id}`);
           const data = await response.json();
+          
+          if (!response.ok) {
+            throw new Error(data.error || 'Failed to fetch recommendations');
+          }
           
           if (data.recommendations && data.recommendations.length > 0) {
             currentRecommendations = data.recommendations;
@@ -1909,7 +1953,7 @@
               <div class="discover-empty">
                 <div class="discover-empty-icon">🎵</div>
                 <div>No recommendations found</div>
-                <div style="font-size: 0.875rem; margin-top: 0.5rem;">Try playing a different song</div>
+                <div style="font-size: 0.875rem; margin-top: 0.5rem;">Try a different song</div>
               </div>
             `;
           }
@@ -1919,7 +1963,7 @@
             <div class="discover-empty">
               <div class="discover-empty-icon">❌</div>
               <div>Failed to load recommendations</div>
-              <div style="font-size: 0.875rem; margin-top: 0.5rem;">Please try again later</div>
+              <div style="font-size: 0.875rem; margin-top: 0.5rem;">${error.message || 'Please try again later'}</div>
             </div>
           `;
         }
