@@ -775,7 +775,8 @@
       </button>
     </div>
     
-    <!-- Side Actions -->
+    <!-- Side Actions (removed - now in menu) -->
+    <!-- 
     <div class="side-actions" id="side-actions" style="display:none;">
       <div>
         <button class="action-btn" onclick="openLeaderboard()">🏆</button>
@@ -788,15 +789,20 @@
       </div>
       {% endif %}
     </div>
+    -->
   </div>
 
   <!-- Menu Overlay -->
   <div class="menu-overlay" id="menu-overlay">
     <button class="menu-close" onclick="closeMenu()">✕</button>
     <div class="menu-items">
-      <a href="/u/{{ session.get('username') }}" class="menu-item">👤 Profile</a>
-      <a href="/" class="menu-item">🏠 Home</a>
-      <button class="menu-item" onclick="closeMenu()">✓ Continue Rating</button>
+      <a href="/u/{{ session.get('username') }}" class="menu-item">Profile</a>
+      <a href="/" class="menu-item">Home</a>
+      <button class="menu-item" onclick="closeMenu(); openLeaderboard()">Leaderboard</button>
+      {% if session.get('username') == 'abhinav' %}
+      <button class="menu-item" onclick="closeMenu(); openAdmin()">Admin Panel</button>
+      {% endif %}
+      <button class="menu-item" onclick="closeMenu()">Continue</button>
     </div>
   </div>
 
@@ -813,12 +819,12 @@
   <!-- Admin Modal -->
   <div class="modal-overlay" id="admin-modal">
     <div class="modal-header">
-      <div class="modal-title">⚙️ Admin Panel</div>
+      <div class="modal-title">Admin Panel</div>
       <button class="modal-close-btn" onclick="closeAdmin()">✕</button>
     </div>
     <div class="modal-content">
       <div class="admin-panel">
-        <div class="admin-title">➕ Add Girl</div>
+        <div class="admin-title">Add Girl</div>
         <div class="admin-form">
           <input type="text" class="admin-input" id="admin-name" placeholder="Name (e.g., Deepika Padukone)" />
           <input type="text" class="admin-input" id="admin-photo" placeholder="Photo URL" />
@@ -827,7 +833,7 @@
       </div>
 
       <div class="admin-panel">
-        <div class="admin-title">👥 Authorize Users</div>
+        <div class="admin-title">Authorize Users</div>
         <div class="admin-form">
           <input type="text" class="admin-input" id="admin-auth-user" placeholder="Username" />
           <button class="admin-btn" onclick="adminAuthorizeUser()">Authorize</button>
@@ -836,7 +842,7 @@
       </div>
 
       <div class="admin-panel">
-        <div class="admin-title">🗑️ Remove Girl</div>
+        <div class="admin-title">Remove Girl</div>
         <div class="admin-list" id="admin-girl-list"></div>
       </div>
     </div>
@@ -878,7 +884,6 @@
         }
         
         renderCurrentCard();
-        document.getElementById('side-actions').style.display = 'flex';
         document.getElementById('nav-arrows').style.display = 'flex';
         updateNavigationButtons();
       } catch (err) {
@@ -958,7 +963,7 @@
             
             <div class="rating-row">
               <div class="rating-header">
-                <span class="rating-label">😍 Looks</span>
+                <span class="rating-label">Looks</span>
                 <span class="rating-value" id="looks-val">${rating.looks}/10</span>
               </div>
               <div class="slider-container">
@@ -969,7 +974,7 @@
 
             <div class="rating-row">
               <div class="rating-header">
-                <span class="rating-label">🍒 Boobs</span>
+                <span class="rating-label">Boobs</span>
                 <span class="rating-value" id="boobs-val">${rating.boobs}/10</span>
               </div>
               <div class="slider-container">
@@ -980,7 +985,7 @@
 
             <div class="rating-row">
               <div class="rating-header">
-                <span class="rating-label">🍑 Ass</span>
+                <span class="rating-label">Ass</span>
                 <span class="rating-value" id="ass-val">${rating.ass}/10</span>
               </div>
               <div class="slider-container">
@@ -1189,7 +1194,7 @@
 
     async function loadLeaderboard() {
       const container = document.getElementById('leaderboard-content');
-      container.innerHTML = '<div style="text-align:center;padding:2rem;"><div class="skeleton-spinner"></div></div>';
+      container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;padding:3rem;"><div class="skeleton-spinner"></div></div>';
       
       try {
         const res = await fetch('/api/rateher/leaderboard');
