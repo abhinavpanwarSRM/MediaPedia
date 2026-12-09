@@ -321,49 +321,7 @@
       50% { opacity: 0.5; }
     }
 
-    /* ── Navigation buttons (desktop) ── */
-    .nav-arrows {
-      display: none;
-      position: fixed;
-      right: 2rem;
-      top: 50%;
-      transform: translateY(-50%);
-      flex-direction: column;
-      gap: 1rem;
-      z-index: 90;
-    }
-    .arrow-btn {
-      width: 50px;
-      height: 50px;
-      border-radius: 50%;
-      background: rgba(0,0,0,0.6);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1.5px solid rgba(255,255,255,0.2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      color: #fff;
-      font-size: 1.5rem;
-      transition: all 0.2s ease;
-      user-select: none;
-    }
-    .arrow-btn:hover {
-      background: rgba(0,0,0,0.8);
-      border-color: var(--primary);
-      transform: scale(1.05);
-    }
-    .arrow-btn:active { transform: scale(0.95); }
-    .arrow-btn.disabled {
-      opacity: 0.3;
-      cursor: not-allowed;
-      pointer-events: none;
-    }
-    
-    @media (min-width: 768px) {
-      .nav-arrows { display: flex; }
-    }
+
 
     /* ── Error state ── */
     .error-state {
@@ -765,26 +723,18 @@
       </div>
     </div>
     
-    <!-- Navigation Arrows (Desktop) -->
-    <div class="nav-arrows" id="nav-arrows">
-      <button class="arrow-btn" id="prev-btn" onclick="goToPrevious()" title="Previous (↑)">
-        ↑
-      </button>
-      <button class="arrow-btn" id="next-btn" onclick="goToNext()" title="Next (↓)">
-        ↓
-      </button>
-    </div>
+
     
     <!-- Side Actions (removed - now in menu) -->
     <!-- 
     <div class="side-actions" id="side-actions" style="display:none;">
       <div>
-        <button class="action-btn" onclick="openLeaderboard()">🏆</button>
+        <button class="action-btn" onclick="openLeaderboard()">Top</button>
         <div class="action-label">Top</div>
       </div>
       {% if session.get('username') == 'abhinav' %}
       <div>
-        <button class="action-btn" onclick="openAdmin()">⚙️</button>
+        <button class="action-btn" onclick="openAdmin()">Admin</button>
         <div class="action-label">Admin</div>
       </div>
       {% endif %}
@@ -794,7 +744,7 @@
 
   <!-- Menu Overlay -->
   <div class="menu-overlay" id="menu-overlay">
-    <button class="menu-close" onclick="closeMenu()">✕</button>
+    <button class="menu-close" onclick="closeMenu()">×</button>
     <div class="menu-items">
       <a href="/u/{{ session.get('username') }}" class="menu-item">Profile</a>
       <a href="/" class="menu-item">Home</a>
@@ -809,8 +759,8 @@
   <!-- Leaderboard Modal -->
   <div class="modal-overlay" id="leaderboard-modal">
     <div class="modal-header">
-      <div class="modal-title">🏆 Leaderboard</div>
-      <button class="modal-close-btn" onclick="closeLeaderboard()">✕</button>
+      <div class="modal-title">Leaderboard</div>
+      <button class="modal-close-btn" onclick="closeLeaderboard()">×</button>
     </div>
     <div class="modal-content" id="leaderboard-content"></div>
   </div>
@@ -820,18 +770,18 @@
   <div class="modal-overlay" id="admin-modal">
     <div class="modal-header">
       <div class="modal-title">Admin Panel</div>
-      <button class="modal-close-btn" onclick="closeAdmin()">✕</button>
+      <button class="modal-close-btn" onclick="closeAdmin()">×</button>
     </div>
     <div class="modal-content">
       <div class="admin-panel">
-        <div class="admin-title">➕ Add Girl</div>
+        <div class="admin-title">Add Girl</div>
         <div class="admin-form">
-          <input type="text" class="admin-input" id="admin-name" placeholder="Name (e.g., Deepika Padukone)" />
+          <input type="text" class="admin-input" id="admin-name"/>
           <input type="text" class="admin-input" id="admin-photo-url" placeholder="Photo URL (optional if uploading)" />
           <div style="display:flex;align-items:center;gap:0.5rem;margin:0.3rem 0;">
             <span style="font-size:0.8rem;color:rgba(255,255,255,0.4);">OR</span>
             <label for="admin-photo-file" style="flex:1;padding:0.75rem;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:rgba(255,255,255,0.7);font-size:0.85rem;cursor:pointer;text-align:center;transition:all 0.2s;">
-              📁 Choose Image
+              Choose Image
               <input type="file" id="admin-photo-file" accept="image/*" style="display:none;" onchange="previewImage(this)">
             </label>
           </div>
@@ -894,7 +844,6 @@
         }
         
         renderCurrentCard();
-        document.getElementById('nav-arrows').style.display = 'flex';
         updateNavigationButtons();
       } catch (err) {
         console.error(err);
@@ -918,7 +867,7 @@
       container.innerHTML = `
         <div class="reel-card">
           <div class="empty-state">
-            <div class="empty-icon">😔</div>
+            <div class="empty-icon">:(</div>
             <p class="empty-text">No girls added yet</p>
             <p class="error-subtext">Ask admin to add some profiles</p>
           </div>
@@ -931,7 +880,7 @@
       container.innerHTML = `
         <div class="reel-card">
           <div class="error-state">
-            <div class="error-icon">⚠️</div>
+            <div class="error-icon">!</div>
             <p class="error-text">Oops! Something went wrong</p>
             <p class="error-subtext">${message || 'Failed to load data'}</p>
             <button class="retry-btn" onclick="loadData()">Retry</button>
@@ -1088,13 +1037,19 @@
           // Swiped up - go to next
           if (card) {
             card.classList.add('exit-up');
-            setTimeout(() => submitAndNext(), 300);
+            setTimeout(() => {
+              isTransitioning = false; // let submitAndNext handle its own transition
+              submitAndNext();
+            }, 0);
           }
         } else {
           // Swiped down - go to previous
           if (card) {
             card.classList.add('exit-down');
-            setTimeout(() => goToPrevious(), 300);
+            setTimeout(() => {
+              isTransitioning = false;
+              goToPrevious();
+            }, 0);
           }
         }
       } else if (Math.abs(diffX) > 120) {
@@ -1125,11 +1080,54 @@
       currentY = 0;
     }
 
+    // ── Smooth slide transition ──────────────────────────────────────
+    let isTransitioning = false;
+
+    function slideTransition(direction, callback) {
+      // direction: 'up' (next) or 'down' (prev)
+      if (isTransitioning) return;
+      isTransitioning = true;
+
+      const container = document.getElementById('card-stack');
+      const outCard = document.getElementById('current-card');
+      if (!outCard) { isTransitioning = false; callback(); return; }
+
+      const exitClass = direction === 'up' ? 'exit-up' : 'exit-down';
+      outCard.classList.add(exitClass);
+
+      setTimeout(() => {
+        callback();
+        const inCard = document.getElementById('current-card');
+        if (inCard) {
+          inCard.style.transform = direction === 'up' ? 'translateY(100%)' : 'translateY(-100%)';
+          inCard.style.opacity = '0';
+          inCard.style.transition = 'none';
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              inCard.style.transition = 'transform 0.35s cubic-bezier(0.25,0.46,0.45,0.94), opacity 0.35s ease';
+              inCard.style.transform = 'translateY(0)';
+              inCard.style.opacity = '1';
+              setTimeout(() => {
+                inCard.style.transition = '';
+                inCard.style.transform = '';
+                inCard.style.opacity = '';
+                isTransitioning = false;
+              }, 360);
+            });
+          });
+        } else {
+          isTransitioning = false;
+        }
+      }, 300);
+    }
+
     // Navigation functions
     async function submitAndNext() {
-      await submitRating();
-      currentIndex++;
-      renderCurrentCard();
+      slideTransition('up', async () => {
+        await submitRating();
+        currentIndex++;
+        renderCurrentCard();
+      });
     }
 
     function goToNext() {
@@ -1137,9 +1135,29 @@
     }
 
     function goToPrevious() {
-      currentIndex--;
-      renderCurrentCard();
+      slideTransition('down', () => {
+        currentIndex--;
+        renderCurrentCard();
+      });
     }
+
+    // ── Mouse wheel navigation ───────────────────────────────────────
+    let wheelCooldown = false;
+    document.addEventListener('wheel', (e) => {
+      // Don't interfere with scrollable modals/panels
+      if (e.target.closest('.modal-overlay') || e.target.closest('.menu-overlay')) return;
+      if (e.target.classList.contains('rating-slider')) return;
+      e.preventDefault();
+      if (wheelCooldown || isTransitioning) return;
+      wheelCooldown = true;
+      setTimeout(() => { wheelCooldown = false; }, 700);
+
+      if (e.deltaY > 0) {
+        goToNext();      // scroll down → next
+      } else {
+        goToPrevious();  // scroll up → prev
+      }
+    }, { passive: false });
 
     async function submitRating() {
       const girl = girls[currentIndex];
@@ -1218,9 +1236,9 @@
         container.innerHTML = data.map((girl, i) => {
           let rankClass = '';
           let rankDisplay = `#${i + 1}`;
-          if (i === 0) { rankClass = 'top1'; rankDisplay = '🥇'; }
-          else if (i === 1) { rankClass = 'top2'; rankDisplay = '🥈'; }
-          else if (i === 2) { rankClass = 'top3'; rankDisplay = '🥉'; }
+          if (i === 0) { rankClass = 'top1'; }
+          else if (i === 1) { rankClass = 'top2'; }
+          else if (i === 2) { rankClass = 'top3'; }
 
           const girlUsername = girl.name.toLowerCase().replace(/\s+/g, '');
 
@@ -1248,7 +1266,7 @@
         console.error(err);
         container.innerHTML = `
           <div class="error-state">
-            <div class="error-icon">⚠️</div>
+            <div class="error-icon">!</div>
             <p class="error-text">Failed to load leaderboard</p>
             <button class="retry-btn" onclick="loadLeaderboard()">Retry</button>
           </div>
