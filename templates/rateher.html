@@ -824,10 +824,20 @@
     </div>
     <div class="modal-content">
       <div class="admin-panel">
-        <div class="admin-title">Add Girl</div>
+        <div class="admin-title">➕ Add Girl</div>
         <div class="admin-form">
           <input type="text" class="admin-input" id="admin-name" placeholder="Name (e.g., Deepika Padukone)" />
-          <input type="text" class="admin-input" id="admin-photo" placeholder="Photo URL" />
+          <input type="text" class="admin-input" id="admin-photo-url" placeholder="Photo URL (optional if uploading)" />
+          <div style="display:flex;align-items:center;gap:0.5rem;margin:0.3rem 0;">
+            <span style="font-size:0.8rem;color:rgba(255,255,255,0.4);">OR</span>
+            <label for="admin-photo-file" style="flex:1;padding:0.75rem;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:rgba(255,255,255,0.7);font-size:0.85rem;cursor:pointer;text-align:center;transition:all 0.2s;">
+              📁 Choose Image
+              <input type="file" id="admin-photo-file" accept="image/*" style="display:none;" onchange="previewImage(this)">
+            </label>
+          </div>
+          <div id="image-preview" style="display:none;margin:0.5rem 0;">
+            <img id="preview-img" style="width:100%;max-height:200px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,0.05);">
+          </div>
           <button class="admin-btn" onclick="adminAddGirl()">Add Girl</button>
         </div>
       </div>
@@ -1256,13 +1266,52 @@
       document.getElementById('admin-modal').classList.remove('open');
     }
 
+    function previewImage(input) {
+      const preview = document.getElementById('image-preview');
+      const previewImg = document.getElementById('preview-img');
+      
+      if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          previewImg.src = e.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(input.files[0]);
+      } else {
+        preview.style.display = 'none';
+      }
+    }
+
     async function adminAddGirl() {
       const name = document.getElementById('admin-name').value.trim();
-      const photo = document.getElementById('admin-photo').value.trim();
+      const photoUrl = document.getElementById('admin-photo-url').value.trim();
+      const photoFile = document.getElementById('admin-photo-file').files[0];
       
-      if (!name || !photo) {
-        showToast('Name and photo required');
+      if (!name) {
+        showToast('Name is required');
         return;
+      }
+
+      if (!photoUrl && !photoFile) {
+        showToast('Photo URL or image file required');
+        return;
+      }
+
+      let photo = photoUrl;
+
+      // If file is uploaded, convert to base64
+      if (photoFile) {
+        try {
+          photo = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(photoFile);
+          });
+        } catch (err) {
+          showToast('Failed to read image');
+          return;
+        }
       }
 
       try {
@@ -1275,7 +1324,9 @@
         if (res.ok) {
           showToast('Girl added!');
           document.getElementById('admin-name').value = '';
-          document.getElementById('admin-photo').value = '';
+          document.getElementById('admin-photo-url').value = '';
+          document.getElementById('admin-photo-file').value = '';
+          document.getElementById('image-preview').style.display = 'none';
           loadData();
           loadAdminData();
         } else {
