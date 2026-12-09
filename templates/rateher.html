@@ -849,6 +849,8 @@
       <button class="menu-item" onclick="closeMenu(); openLeaderboard()">Leaderboard</button>
       {% if session.get('username') == 'abhinav' %}
       <button class="menu-item active" onclick="closeMenu(); openAdmin()">Admin</button>
+      {% elif can_add %}
+      <button class="menu-item active" onclick="closeMenu(); openAddGirl()">Add Girl</button>
       {% endif %}
     </div>
   </div>
@@ -908,7 +910,33 @@
   </div>
   {% endif %}
 
-  <div class="toast" id="toast"></div>
+  {% if can_add and session.get('username') != 'abhinav' %}
+  <!-- Add Girl Modal (for can_add users) -->
+  <div class="modal-overlay" id="add-girl-modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Girl</div>
+      <button class="modal-close-btn" onclick="closeAddGirl()">×</button>
+    </div>
+    <div class="modal-content">
+      <div class="admin-panel">
+        <div class="admin-form">
+          <input type="text" class="admin-input" id="ag-name" placeholder="Name" />
+          <input type="text" class="admin-input" id="ag-photo-url" placeholder="Photo URL (optional if uploading)" />
+          <div style="display:flex;align-items:center;gap:0.5rem;margin:0.3rem 0;">
+            <label for="ag-photo-file" style="flex:1;padding:0.75rem;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:rgba(255,255,255,0.7);font-size:0.85rem;cursor:pointer;text-align:center;">
+              Choose Image
+              <input type="file" id="ag-photo-file" accept="image/*" style="display:none;" onchange="agPreviewImage(this)">
+            </label>
+          </div>
+          <div id="ag-image-preview" style="display:none;margin:0.5rem 0;">
+            <img id="ag-preview-img" style="width:100%;max-height:200px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,0.05);">
+          </div>
+          <button class="admin-btn" onclick="agAddGirl()">Add Girl</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 
   <script>
     // Fix viewport height for mobile browsers
@@ -1578,6 +1606,52 @@
       toast.classList.add('show');
       setTimeout(() => toast.classList.remove('show'), 2500);
     }
+
+    {% if can_add and session.get('username') != 'abhinav' %}
+    function openAddGirl() { document.getElementById('add-girl-modal').classList.add('open'); }
+    function closeAddGirl() { document.getElementById('add-girl-modal').classList.remove('open'); }
+    function agPreviewImage(input) {
+      const preview = document.getElementById('ag-image-preview');
+      if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = e => { document.getElementById('ag-preview-img').src = e.target.result; preview.style.display = 'block'; };
+        reader.readAsDataURL(input.files[0]);
+      } else { preview.style.display = 'none'; }
+    }
+    async function agAddGirl() {
+      const name = document.getElementById('ag-name').value.trim();
+      const photoUrl = document.getElementById('ag-photo-url').value.trim();
+      const photoFile = document.getElementById('ag-photo-file').files[0];
+      if (!name) { showToast('Name is required'); return; }
+      if (!photoUrl && !photoFile) { showToast('Photo URL or image file required'); return; }
+      let photo = photoUrl;
+      if (photoFile) {
+        try {
+          photo = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = e => resolve(e.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(photoFile);
+          });
+        } catch { showToast('Failed to read image'); return; }
+      }
+      try {
+        const res = await fetch('/api/rateher/admin/add', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, photo })
+        });
+        if (res.ok) {
+          showToast('Girl added!');
+          document.getElementById('ag-name').value = '';
+          document.getElementById('ag-photo-url').value = '';
+          document.getElementById('ag-photo-file').value = '';
+          document.getElementById('ag-image-preview').style.display = 'none';
+          closeAddGirl();
+          loadData();
+        } else { showToast('Failed to add'); }
+      } catch { showToast('Error'); }
+    }
+    {% endif %}
 
     // Init
     loadData();

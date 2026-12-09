@@ -648,12 +648,16 @@ def rateher_page():
         return redirect('/login')
     
     # Check if user is authorized
-    if username != 'abhinav' and rateher_authorized_collection is not None:
+    can_add = False
+    if username == 'abhinav':
+        can_add = True
+    elif rateher_authorized_collection is not None:
         auth = rateher_authorized_collection.find_one({'username': username})
         if not auth:
             return render_template('404.html'), 404
+        can_add = bool(auth.get('can_add', False))
     
-    return render_template('rateher.html')
+    return render_template('rateher.html', can_add=can_add)
 
 @app.route('/api/rateher/girls')
 def get_rateher_girls():
