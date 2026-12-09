@@ -830,11 +830,7 @@
           <div class="skeleton-btn"></div>
         </div>
       </div>
-      <!-- Swipe hint (shown once) -->
-      <div class="swipe-hint" id="swipe-hint">
-        <div class="swipe-hint-arrow" style="font-size:1.8rem;color:#fff;">↑</div>
-        <div class="swipe-hint-text">SWIPE</div>
-      </div>
+
     </div>
     
 
@@ -990,9 +986,10 @@
 
     function buildCard(girl, pos) {
       if (!girl) return '';
+      const hasRating = !!girl.user_rating;
       const rating = girl.user_rating || { looks: 5, boobs: 5, ass: 5 };
       const isCurrent = pos === 'current';
-      const avg = ((rating.looks + rating.boobs + rating.ass) / 3).toFixed(1);
+      const avg = hasRating ? ((rating.looks + rating.boobs + rating.ass) / 3).toFixed(1) : '--';
       return `
         <div class="reel-card" data-pos="${pos}" data-id="${girl.girl_id}">
           <div class="photo-container">
@@ -1037,7 +1034,8 @@
         if (res.ok) {
           const fresh = await res.json();
           if (girls.length === fresh.length) {
-            girls = girls.map(g => fresh.find(f => f.girl_id === g.girl_id) || g);
+            const map = new Map(fresh.map(f => [f.girl_id, f]));
+            girls = girls.map(g => map.get(g.girl_id) || g);
           } else {
             girls = fresh;
           }
@@ -1057,6 +1055,7 @@
       if (currentIndex < 0) currentIndex = girls.length - 1;
 
       const container = document.getElementById('card-stack');
+      if (!hintShown) { hintShown = true; setTimeout(() => { const h = document.createElement('div'); h.className = 'swipe-hint'; h.innerHTML = '<div class="swipe-hint-arrow" style="font-size:1.8rem;color:#fff;">↑</div><div class="swipe-hint-text">SWIPE</div>'; document.getElementById('card-stack').appendChild(h); }, 0); }
       const prevGirl = girls[wrapIndex(currentIndex - 1)];
       const currGirl = girls[currentIndex];
       const nextGirl = girls[wrapIndex(currentIndex + 1)];
@@ -1106,6 +1105,7 @@
       const a = parseInt(document.getElementById('ass-slider')?.value || 5);
       const scoreEl = document.getElementById('live-score');
       if (scoreEl) scoreEl.textContent = ((l + b + a) / 3).toFixed(1);
+      if (scoreEl && scoreEl.textContent === '--') scoreEl.style.fontSize = '2.8rem';
     }
 
     function updateNavigationButtons() {}
@@ -1118,18 +1118,19 @@
       };
     }
 
+    let swipeAbort = null;
+
     function setupSwipe() {
+      if (swipeAbort) swipeAbort.abort();
+      swipeAbort = new AbortController();
+      const sig = { signal: swipeAbort.signal };
       const stack = document.getElementById('card-stack');
-      const newStack = stack.cloneNode(false);
-      while (stack.firstChild) newStack.appendChild(stack.firstChild);
-      stack.parentNode.replaceChild(newStack, stack);
-      const s = document.getElementById('card-stack');
-      s.addEventListener('touchstart', handleStart, { passive: true });
-      s.addEventListener('touchmove', handleMove, { passive: false });
-      s.addEventListener('touchend', handleEnd);
-      s.addEventListener('mousedown', handleStart);
-      window.addEventListener('mousemove', handleMove);
-      window.addEventListener('mouseup', handleEnd);
+      stack.addEventListener('touchstart', handleStart, { passive: true, ...sig });
+      stack.addEventListener('touchmove', handleMove, { passive: false, ...sig });
+      stack.addEventListener('touchend', handleEnd, sig);
+      stack.addEventListener('mousedown', handleStart, sig);
+      window.addEventListener('mousemove', handleMove, sig);
+      window.addEventListener('mouseup', handleEnd, sig);
     }
 
     function handleStart(e) {
@@ -1183,12 +1184,16 @@
       setTimeout(async () => { await callback(); isTransitioning = false; }, 420);
     }
 
+    let hintShown = false;
+
     async function submitAndNext() {
       const card = document.querySelector('.reel-card[data-pos="current"]');
       if (card) { card.classList.add('card-pulse'); }
+      const willLoop = currentIndex + 1 >= girls.length;
       slideTransition('up', async () => {
         await submitRating();
         currentIndex++;
+        if (willLoop) showToast('Starting over...');
         await refreshGirls();
         renderCurrentCard();
       });
@@ -1436,18 +1441,23 @@
       }
     }
 
+    let searchDebounce = null;
+
     async function searchUsersForAuth(q) {
       const box = document.getElementById('auth-suggestions');
-      if (!q || q.length < 1) { box.style.display = 'none'; return; }
-      try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`);
-        const users = await res.json();
-        if (!users.length) { box.style.display = 'none'; return; }
-        box.innerHTML = users.map(u => `
-          <div onclick="selectAuthUser('${u.username}')" style="padding:0.6rem 0.9rem;cursor:pointer;font-size:0.88rem;color:#fff;border-bottom:1px solid rgba(255,255,255,0.06);">${u.username}</div>
-        `).join('');
-        box.style.display = 'block';
-      } catch { box.style.display = 'none'; }
+      if (!q) { box.style.display = 'none'; return; }
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`);
+          const users = await res.json();
+          if (!users.length) { box.style.display = 'none'; return; }
+          box.innerHTML = users.map(u => `
+            <div onclick="selectAuthUser('${u.username}')" style="padding:0.6rem 0.9rem;cursor:pointer;font-size:0.88rem;color:#fff;border-bottom:1px solid rgba(255,255,255,0.06);">${u.username}</div>
+          `).join('');
+          box.style.display = 'block';
+        } catch { box.style.display = 'none'; }
+      }, 300);
     }
 
     function selectAuthUser(username) {
