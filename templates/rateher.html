@@ -3,6 +3,7 @@
 <head>
   <title>RateHer</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon" />
@@ -100,6 +101,7 @@
     .reel-card.exit-left { transform: translateX(-120%) rotate(-15deg); opacity: 0; }
     .reel-card.exit-right { transform: translateX(120%) rotate(15deg); opacity: 0; }
     .reel-card.exit-up { transform: translateY(-120%); opacity: 0; }
+    .reel-card.exit-down { transform: translateY(120%); opacity: 0; }
     .reel-card.swiping { transition: none; }
 
     /* ── Photo container (full-screen bg) ── */
@@ -252,7 +254,154 @@
       transform: scale(0.98);
     }
 
-    /* ── Side actions (like Reels) ── */
+    /* ── Loading skeleton ── */
+    .loading-skeleton {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .skeleton-spinner {
+      width: 50px;
+      height: 50px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .skeleton-content {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 1.5rem 1.2rem 2rem;
+    }
+    .skeleton-name {
+      width: 60%;
+      height: 32px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      margin-bottom: 1.2rem;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .skeleton-row {
+      margin-bottom: 0.95rem;
+    }
+    .skeleton-label {
+      width: 30%;
+      height: 20px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 6px;
+      margin-bottom: 0.5rem;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .skeleton-slider {
+      width: 100%;
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .skeleton-btn {
+      width: 100%;
+      height: 50px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+      margin-top: 0.5rem;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* ── Navigation buttons (desktop) ── */
+    .nav-arrows {
+      display: none;
+      position: fixed;
+      right: 2rem;
+      top: 50%;
+      transform: translateY(-50%);
+      flex-direction: column;
+      gap: 1rem;
+      z-index: 90;
+    }
+    .arrow-btn {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255,255,255,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #fff;
+      font-size: 1.5rem;
+      transition: all 0.2s ease;
+      user-select: none;
+    }
+    .arrow-btn:hover {
+      background: rgba(0,0,0,0.8);
+      border-color: var(--primary);
+      transform: scale(1.05);
+    }
+    .arrow-btn:active { transform: scale(0.95); }
+    .arrow-btn.disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    
+    @media (min-width: 768px) {
+      .nav-arrows { display: flex; }
+    }
+
+    /* ── Error state ── */
+    .error-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem;
+      color: rgba(255,255,255,0.7);
+    }
+    .error-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+      filter: grayscale(1);
+    }
+    .error-text {
+      font-size: 1.1rem;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+    .error-subtext {
+      font-size: 0.85rem;
+      color: rgba(255,255,255,0.4);
+      margin-bottom: 1.5rem;
+    }
+    .retry-btn {
+      padding: 0.8rem 1.5rem;
+      background: var(--gradient);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .retry-btn:active { opacity: 0.8; }
     .side-actions {
       position: absolute;
       right: 0.9rem;
@@ -593,7 +742,38 @@
 
   <!-- Main App Container -->
   <div class="app-container">
-    <div class="card-stack" id="card-stack"></div>
+    <div class="card-stack" id="card-stack">
+      <!-- Loading skeleton -->
+      <div class="loading-skeleton" id="loading-skeleton">
+        <div class="skeleton-spinner"></div>
+        <div class="skeleton-content">
+          <div class="skeleton-name"></div>
+          <div class="skeleton-row">
+            <div class="skeleton-label"></div>
+            <div class="skeleton-slider"></div>
+          </div>
+          <div class="skeleton-row">
+            <div class="skeleton-label"></div>
+            <div class="skeleton-slider"></div>
+          </div>
+          <div class="skeleton-row">
+            <div class="skeleton-label"></div>
+            <div class="skeleton-slider"></div>
+          </div>
+          <div class="skeleton-btn"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Navigation Arrows (Desktop) -->
+    <div class="nav-arrows" id="nav-arrows">
+      <button class="arrow-btn" id="prev-btn" onclick="goToPrevious()" title="Previous (↑)">
+        ↑
+      </button>
+      <button class="arrow-btn" id="next-btn" onclick="goToNext()" title="Next (↓)">
+        ↓
+      </button>
+    </div>
     
     <!-- Side Actions -->
     <div class="side-actions" id="side-actions" style="display:none;">
@@ -679,32 +859,71 @@
     let girls = [];
     let currentIndex = 0;
     let startX = 0, startY = 0, currentX = 0, currentY = 0, isDragging = false;
+    let isLoading = false;
 
     // Load data
     async function loadData() {
+      isLoading = true;
+      showLoadingSkeleton();
+      
       try {
         const res = await fetch('/api/rateher/girls');
         if (!res.ok) throw new Error('Failed to load');
         girls = await res.json();
         
+        hideLoadingSkeleton();
+        
         if (girls.length === 0) {
-          document.getElementById('card-stack').innerHTML = `
-            <div class="reel-card">
-              <div class="empty-state">
-                <div class="empty-icon">😔</div>
-                <p class="empty-text">No girls added yet</p>
-              </div>
-            </div>
-          `;
+          showEmptyState();
           return;
         }
         
         renderCurrentCard();
         document.getElementById('side-actions').style.display = 'flex';
+        document.getElementById('nav-arrows').style.display = 'flex';
+        updateNavigationButtons();
       } catch (err) {
         console.error(err);
-        showToast('Failed to load data');
+        hideLoadingSkeleton();
+        showErrorState(err.message);
+      } finally {
+        isLoading = false;
       }
+    }
+
+    function showLoadingSkeleton() {
+      document.getElementById('loading-skeleton').style.display = 'flex';
+    }
+
+    function hideLoadingSkeleton() {
+      document.getElementById('loading-skeleton').style.display = 'none';
+    }
+
+    function showEmptyState() {
+      const container = document.getElementById('card-stack');
+      container.innerHTML = `
+        <div class="reel-card">
+          <div class="empty-state">
+            <div class="empty-icon">😔</div>
+            <p class="empty-text">No girls added yet</p>
+            <p class="error-subtext">Ask admin to add some profiles</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function showErrorState(message) {
+      const container = document.getElementById('card-stack');
+      container.innerHTML = `
+        <div class="reel-card">
+          <div class="error-state">
+            <div class="error-icon">⚠️</div>
+            <p class="error-text">Oops! Something went wrong</p>
+            <p class="error-subtext">${message || 'Failed to load data'}</p>
+            <button class="retry-btn" onclick="loadData()">Retry</button>
+          </div>
+        </div>
+      `;
     }
 
     function renderCurrentCard() {
@@ -715,6 +934,11 @@
         currentIndex = 0;
         // Randomize order again for variety
         girls.sort(() => Math.random() - 0.5);
+      }
+
+      // Handle negative index (going back from 0)
+      if (currentIndex < 0) {
+        currentIndex = girls.length - 1;
       }
 
       const girl = girls[currentIndex];
@@ -766,17 +990,26 @@
               </div>
             </div>
 
-            <button class="submit-btn" onclick="submitRating()">Rate & Next →</button>
+            <button class="submit-btn" onclick="submitAndNext()">Rate & Next ↓</button>
           </div>
         </div>
       `;
 
       setupSwipe();
+      updateNavigationButtons();
     }
 
     function updateLabel(type) {
       const val = document.getElementById(`${type}-slider`).value;
       document.getElementById(`${type}-val`).textContent = `${val}/10`;
+    }
+
+    function updateNavigationButtons() {
+      // Always enable both since we loop
+      const prevBtn = document.getElementById('prev-btn');
+      const nextBtn = document.getElementById('next-btn');
+      if (prevBtn) prevBtn.classList.remove('disabled');
+      if (nextBtn) nextBtn.classList.remove('disabled');
     }
 
     function setupSwipe() {
@@ -818,11 +1051,13 @@
       const diffY = currentY - startY;
       const card = document.getElementById('current-card');
       
-      if (card && (Math.abs(diffX) > 15 || Math.abs(diffY) > 15)) {
+      // Primarily vertical movement (like Reels)
+      if (card && (Math.abs(diffY) > 15 || Math.abs(diffX) > 15)) {
         e.preventDefault();
-        const rotation = diffX * 0.08;
-        card.style.transform = `translateX(${diffX}px) translateY(${diffY}px) rotate(${rotation}deg)`;
-        card.style.opacity = 1 - Math.abs(diffX) / 400;
+        // Reduce horizontal movement influence
+        const adjustedX = diffX * 0.3;
+        card.style.transform = `translateX(${adjustedX}px) translateY(${diffY}px)`;
+        card.style.opacity = 1 - Math.abs(diffY) / 600;
       }
     }
 
@@ -833,20 +1068,29 @@
       const diffY = currentY - startY;
       const card = document.getElementById('current-card');
       
-      if (Math.abs(diffX) > 120) {
-        // Swiped horizontally - submit and go to next
+      // Vertical swipe (like Instagram Reels)
+      if (Math.abs(diffY) > 100) {
+        if (diffY < 0) {
+          // Swiped up - go to next
+          if (card) {
+            card.classList.add('exit-up');
+            setTimeout(() => submitAndNext(), 300);
+          }
+        } else {
+          // Swiped down - go to previous
+          if (card) {
+            card.classList.add('exit-down');
+            setTimeout(() => goToPrevious(), 300);
+          }
+        }
+      } else if (Math.abs(diffX) > 120) {
+        // Horizontal swipe also works - open leaderboard
         if (card) {
           card.classList.add(diffX > 0 ? 'exit-right' : 'exit-left');
-          setTimeout(() => submitRating(), 300);
-        }
-      } else if (diffY < -120) {
-        // Swiped up - open leaderboard
-        if (card) {
-          card.classList.add('exit-up');
           setTimeout(() => {
             openLeaderboard();
             if (card) {
-              card.classList.remove('exit-up', 'swiping');
+              card.classList.remove('exit-left', 'exit-right', 'swiping');
               card.style.transform = '';
               card.style.opacity = '';
             }
@@ -867,6 +1111,22 @@
       currentY = 0;
     }
 
+    // Navigation functions
+    async function submitAndNext() {
+      await submitRating();
+      currentIndex++;
+      renderCurrentCard();
+    }
+
+    function goToNext() {
+      submitAndNext();
+    }
+
+    function goToPrevious() {
+      currentIndex--;
+      renderCurrentCard();
+    }
+
     async function submitRating() {
       const girl = girls[currentIndex];
       const looks = parseInt(document.getElementById('looks-slider')?.value || 5);
@@ -880,31 +1140,36 @@
           body: JSON.stringify({ girl_id: girl.girl_id, looks, boobs, ass })
         });
 
-        if (res.ok) {
-          currentIndex++;
-          renderCurrentCard();
-        } else {
+        if (!res.ok) {
           showToast('Failed to save rating');
-          // Reset card position if save failed
-          const card = document.getElementById('current-card');
-          if (card) {
-            card.classList.remove('exit-left', 'exit-right', 'swiping');
-            card.style.transform = '';
-            card.style.opacity = '';
-          }
+          return false;
         }
+        return true;
       } catch (err) {
         console.error(err);
         showToast('Error saving rating');
-        // Reset card position if error occurred
-        const card = document.getElementById('current-card');
-        if (card) {
-          card.classList.remove('exit-left', 'exit-right', 'swiping');
-          card.style.transform = '';
-          card.style.opacity = '';
-        }
+        return false;
       }
     }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        goToPrevious();
+      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        goToNext();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        submitAndNext();
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        openLeaderboard();
+      }
+    });
 
     // Menu functions
     function openMenu() {
@@ -924,10 +1189,12 @@
     }
 
     async function loadLeaderboard() {
+      const container = document.getElementById('leaderboard-content');
+      container.innerHTML = '<div style="text-align:center;padding:2rem;"><div class="skeleton-spinner"></div></div>';
+      
       try {
         const res = await fetch('/api/rateher/leaderboard');
         const data = await res.json();
-        const container = document.getElementById('leaderboard-content');
         
         if (!data.length) {
           container.innerHTML = '<div class="empty-state"><p class="empty-text">No ratings yet</p></div>';
@@ -965,7 +1232,13 @@
         }).join('');
       } catch (err) {
         console.error(err);
-        showToast('Failed to load leaderboard');
+        container.innerHTML = `
+          <div class="error-state">
+            <div class="error-icon">⚠️</div>
+            <p class="error-text">Failed to load leaderboard</p>
+            <button class="retry-btn" onclick="loadLeaderboard()">Retry</button>
+          </div>
+        `;
       }
     }
 
