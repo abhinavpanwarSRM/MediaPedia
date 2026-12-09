@@ -3501,11 +3501,7 @@
       line.classList.toggle('expanded');
       pollOnline();
     }
-          }).join(', ');
-          const onlineCount = online.size;
-          line.innerHTML = `<span id="member-count">${count}</span> members · ${onlineCount > 0 ? `<span style="color:var(--whatsapp-green)">${onlineCount} online</span> · ` : ''}${names}`;
-        }).catch(() => {});
-    }
+    
     heartbeat();
     setInterval(heartbeat, 8000);
     setInterval(pollOnline, 8000);
