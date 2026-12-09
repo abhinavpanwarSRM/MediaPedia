@@ -619,6 +619,9 @@
       <button class="tab" onclick="switchTab('tierlists',this)">&#127942; Tier Lists</button>
       <button class="tab" onclick="switchTab('playlists',this)">&#127925; Playlists</button>
       <button class="tab" onclick="switchTab('reviews',this)">Reviews</button>
+      {% if viewer == username and (viewer == 'abhinav' or is_rateher_authorized) %}
+      <button class="tab" onclick="window.location.href='/rateher'" style="color:#ff69b4;">&#128131; RateHer</button>
+      {% endif %}
       <button class="tab" onclick="switchTab('posts',this)">&#128247; Posts</button>
       <button class="tab" onclick="switchTab('connect',this)">&#128101; People</button>
     </div>

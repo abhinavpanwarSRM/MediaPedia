@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>RateHer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="{{ url_for('static', filename='favicon.png') }}" type="image/x-icon" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #e50914; --green: #1db954; --blue: #5799ef;
+      --bg: #141414; --card: rgba(255,255,255,0.04); --border: rgba(255,255,255,0.08);
+      --text: #fff; --muted: #888;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: 'Poppins', sans-serif;
+           overflow-x: hidden; min-height: 100vh; }
+
+    /* Nav */
+    .topnav { display: flex; justify-content: space-between; align-items: center;
+              padding: 0.9rem 1.5rem; border-bottom: 1px solid var(--border);
+              position: sticky; top: 0; background: rgba(20,20,20,0.95);
+              backdrop-filter: blur(8px); z-index: 100; }
+    .topnav a { color: var(--muted); text-decoration: none; font-size: 0.85rem; transition: color 0.2s; }
+    .topnav a:hover { color: #fff; }
+    .topnav .brand { color: var(--primary); font-weight: 700; font-size: 1rem; }
+    .nav-right { display: flex; gap: 1rem; align-items: center; }
+    .nav-user { color: var(--primary) !important; font-weight: 600; }
+
+    .container { max-width: 500px; margin: 0 auto; padding: 1rem; }
+
+    /* Header */
+    .header { text-align: center; padding: 1.5rem 0 1rem; }
+    .header h1 { font-size: 2rem; font-weight: 800; margin-bottom: 0.4rem;
+                 background: linear-gradient(135deg, var(--primary), #ff6b6b);
+                 -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .header p { color: var(--muted); font-size: 0.88rem; }
+
+    /* Tab buttons */
+    .tabs { display: flex; gap: 0.5rem; justify-content: center; margin-bottom: 1.5rem; }
+    .tab-btn { padding: 0.6rem 1.5rem; border-radius: 20px; font-size: 0.88rem;
+               font-weight: 600; cursor: pointer; border: 1px solid var(--border);
+               background: transparent; color: var(--muted); transition: all 0.2s; }
+    .tab-btn.active { background: rgba(229,9,20,0.15); border-color: var(--primary); color: var(--primary); }
+
+    /* Card container - swipeable */
+    .card-container { position: relative; width: 100%; height: 580px; margin-bottom: 1rem;
+                     touch-action: pan-y; }
+    .girl-card { position: absolute; width: 100%; height: 100%; background: var(--card);
+                 border: 1px solid var(--border); border-radius: 20px; overflow: hidden;
+                 transition: transform 0.3s, opacity 0.3s; cursor: grab;
+                 display: flex; flex-direction: column; }
+    .girl-card.swiping { cursor: grabbing; transition: none; }
+    .girl-card.exit-left { transform: translateX(-150%) rotate(-20deg); opacity: 0; }
+    .girl-card.exit-right { transform: translateX(150%) rotate(20deg); opacity: 0; }
+    
+    .girl-photo { width: 100%; height: 350px; object-fit: cover; background: #222; }
+    
+    .girl-info { padding: 1.2rem; flex: 1; display: flex; flex-direction: column; }
+    .girl-name { font-size: 1.5rem; font-weight: 800; margin-bottom: 1rem; }
+    
+    .rating-section { margin-bottom: 0.9rem; }
+    .rating-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+    .rating-label span { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+    .rating-value { font-size: 1.1rem; font-weight: 800; color: var(--primary); }
+    
+    .slider-container { position: relative; }
+    .rating-slider { -webkit-appearance: none; appearance: none; width: 100%;
+                     height: 8px; border-radius: 5px; background: rgba(255,255,255,0.1);
+                     outline: none; cursor: pointer; }
+    .rating-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none;
+                                           width: 24px; height: 24px; border-radius: 50%;
+                                           background: var(--primary); cursor: pointer;
+                                           box-shadow: 0 2px 8px rgba(229,9,20,0.4); }
+    .rating-slider::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%;
+                                       background: var(--primary); cursor: pointer;
+                                       border: none; box-shadow: 0 2px 8px rgba(229,9,20,0.4); }
+
+    .submit-btn { width: 100%; padding: 0.9rem; background: var(--primary);
+                  border: none; border-radius: 12px; color: #fff; font-size: 1rem;
+                  font-weight: 700; cursor: pointer; transition: all 0.2s;
+                  margin-top: auto; }
+    .submit-btn:hover { background: #c10810; transform: translateY(-1px); }
+    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 1rem; }
+    .empty-state p { font-size: 0.95rem; margin-bottom: 1rem; }
+
+    /* Leaderboard */
+    .leaderboard { display: none; }
+    .leaderboard.active { display: block; }
+    
+    .lb-item { display: flex; align-items: center; gap: 1rem; padding: 1rem;
+               background: var(--card); border: 1px solid var(--border);
+               border-radius: 12px; margin-bottom: 0.6rem; transition: all 0.2s; }
+    .lb-item:hover { border-color: rgba(229,9,20,0.4); transform: translateX(3px); }
+    
+    .lb-rank { font-size: 1.5rem; font-weight: 800; width: 40px; text-align: center;
+               color: var(--muted); }
+    .lb-rank.top1 { color: #ffd700; }
+    .lb-rank.top2 { color: #c0c0c0; }
+    .lb-rank.top3 { color: #cd7f32; }
+    
+    .lb-photo { width: 60px; height: 80px; object-fit: cover; border-radius: 8px; background: #222; }
+    
+    .lb-info { flex: 1; min-width: 0; }
+    .lb-name { font-size: 1rem; font-weight: 700; margin-bottom: 0.3rem; }
+    .lb-stats { display: flex; gap: 0.8rem; font-size: 0.75rem; }
+    .lb-stat { color: var(--muted); }
+    .lb-stat strong { color: var(--primary); font-weight: 700; }
+    
+    .lb-score { text-align: center; }
+    .lb-overall { font-size: 1.8rem; font-weight: 800; color: var(--primary); }
+    .lb-count { font-size: 0.7rem; color: var(--muted); }
+
+    /* Admin panel */
+    {% if session.get('username') == 'abhinav' %}
+    .admin-panel { background: rgba(87,153,239,0.08); border: 1px solid rgba(87,153,239,0.2);
+                   border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem; }
+    .admin-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.8rem; color: var(--blue); }
+    .admin-form { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.8rem; }
+    .admin-input { padding: 0.6rem 0.8rem; background: rgba(255,255,255,0.06);
+                   border: 1px solid var(--border); border-radius: 8px; color: #fff;
+                   font-size: 0.88rem; font-family: 'Poppins', sans-serif; }
+    .admin-input:focus { outline: none; border-color: var(--blue); }
+    .admin-btn { padding: 0.6rem 1rem; background: rgba(87,153,239,0.15);
+                 border: 1px solid var(--blue); border-radius: 8px; color: var(--blue);
+                 font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .admin-btn:hover { background: rgba(87,153,239,0.3); }
+    .admin-list { max-height: 200px; overflow-y: auto; }
+    .admin-list-item { display: flex; justify-content: space-between; align-items: center;
+                       padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .admin-list-item:last-child { border-bottom: none; }
+    .admin-remove { background: none; border: none; color: #ff4757; cursor: pointer;
+                    font-size: 0.8rem; padding: 0.2rem 0.5rem; }
+    .admin-remove:hover { color: #ff6b6b; }
+    {% endif %}
+
+    .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+             background: #222; color: #fff; border: 1px solid var(--border);
+             padding: 0.7rem 1.5rem; border-radius: 20px; font-size: 0.85rem;
+             z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 500px) {
+      .container { padding: 0.5rem; }
+      .girl-photo { height: 300px; }
+      .card-container { height: 530px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topnav">
+    <a href="/" class="brand">MediaPedia</a>
+    <div class="nav-right">
+      {% if session.get('username') %}
+        <a href="/u/{{ session.get('username') }}" class="nav-user">{{ session.get('username') }}</a>
+        <a href="/">Home</a>
+      {% else %}
+        <a href="/login">Login</a>
+      {% endif %}
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="header">
+      <h1>💃 RateHer</h1>
+      <p>Rate based on looks, boobs, and ass</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('rate')">Rate</button>
+      <button class="tab-btn" onclick="switchTab('leaderboard')">🏆 Leaderboard</button>
+      {% if session.get('username') == 'abhinav' %}
+      <button class="tab-btn" onclick="switchTab('admin')">⚙️ Admin</button>
+      {% endif %}
+    </div>
+
+    <!-- Rate Tab -->
+    <div id="rate-tab" class="rate-tab">
+      <div class="card-container" id="card-container"></div>
+    </div>
+
+    <!-- Leaderboard Tab -->
+    <div id="leaderboard-tab" class="leaderboard">
+      <div id="leaderboard-list"></div>
+    </div>
+
+    {% if session.get('username') == 'abhinav' %}
+    <!-- Admin Tab -->
+    <div id="admin-tab" class="leaderboard">
+      <div class="admin-panel">
+        <div class="admin-title">➕ Add Girl</div>
+        <div class="admin-form">
+          <input type="text" class="admin-input" id="admin-name" placeholder="Name (e.g., Deepika Padukone)" />
+          <input type="text" class="admin-input" id="admin-photo" placeholder="Photo URL" />
+          <button class="admin-btn" onclick="adminAddGirl()">Add Girl</button>
+        </div>
+      </div>
+
+      <div class="admin-panel">
+        <div class="admin-title">👥 Authorize Users</div>
+        <div class="admin-form">
+          <input type="text" class="admin-input" id="admin-auth-user" placeholder="Username" />
+          <button class="admin-btn" onclick="adminAuthorizeUser()">Authorize</button>
+        </div>
+        <div class="admin-list" id="admin-auth-list"></div>
+      </div>
+
+      <div class="admin-panel">
+        <div class="admin-title">🗑️ Remove Girl</div>
+        <div class="admin-list" id="admin-girl-list"></div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let girls = [];
+    let currentIndex = 0;
+    let currentTab = 'rate';
+    let startX = 0, currentX = 0, isDragging = false;
+
+    // Load data
+    async function loadData() {
+      try {
+        const res = await fetch('/api/rateher/girls');
+        if (!res.ok) throw new Error('Failed to load');
+        girls = await res.json();
+        renderCurrentCard();
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to load data');
+      }
+    }
+
+    function renderCurrentCard() {
+      const container = document.getElementById('card-container');
+      
+      if (currentIndex >= girls.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">🎉</div>
+            <p>You've rated all the girls!</p>
+            <button class="submit-btn" onclick="currentIndex=0;renderCurrentCard()">Start Over</button>
+          </div>
+        `;
+        return;
+      }
+
+      const girl = girls[currentIndex];
+      const rating = girl.user_rating || { looks: 5, boobs: 5, ass: 5 };
+      
+      container.innerHTML = `
+        <div class="girl-card" id="current-card">
+          <img src="${girl.photo}" class="girl-photo" alt="${girl.name}" onerror="this.src='https://via.placeholder.com/400x500?text=${encodeURIComponent(girl.name)}'">
+          <div class="girl-info">
+            <div class="girl-name">${girl.name}</div>
+            
+            <div class="rating-section">
+              <div class="rating-label">
+                <span>😍 Looks</span>
+                <span class="rating-value" id="looks-val">${rating.looks}/10</span>
+              </div>
+              <input type="range" class="rating-slider" id="looks-slider" min="1" max="10" value="${rating.looks}" oninput="updateLabel('looks')">
+            </div>
+
+            <div class="rating-section">
+              <div class="rating-label">
+                <span>💋 boobs</span>
+                <span class="rating-value" id="boobs-val">${rating.boobs}/10</span>
+              </div>
+              <input type="range" class="rating-slider" id="boobs-slider" min="1" max="10" value="${rating.boobs}" oninput="updateLabel('boobs')">
+            </div>
+
+            <div class="rating-section">
+              <div class="rating-label">
+                <span>👃 ass</span>
+                <span class="rating-value" id="ass-val">${rating.ass}/10</span>
+              </div>
+              <input type="range" class="rating-slider" id="ass-slider" min="1" max="10" value="${rating.ass}" oninput="updateLabel('ass')">
+            </div>
+
+            <button class="submit-btn" onclick="submitRating()">Submit & Next</button>
+          </div>
+        </div>
+      `;
+
+      setupSwipe();
+    }
+
+    function updateLabel(type) {
+      const val = document.getElementById(`${type}-slider`).value;
+      document.getElementById(`${type}-val`).textContent = `${val}/10`;
+    }
+
+    function setupSwipe() {
+      const card = document.getElementById('current-card');
+      if (!card) return;
+
+      card.addEventListener('touchstart', handleStart, { passive: true });
+      card.addEventListener('touchmove', handleMove, { passive: false });
+      card.addEventListener('touchend', handleEnd);
+      card.addEventListener('mousedown', handleStart);
+      card.addEventListener('mousemove', handleMove);
+      card.addEventListener('mouseup', handleEnd);
+    }
+
+    function handleStart(e) {
+      isDragging = true;
+      startX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+      const card = document.getElementById('current-card');
+      if (card) card.classList.add('swiping');
+    }
+
+    function handleMove(e) {
+      if (!isDragging) return;
+      currentX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+      const diff = currentX - startX;
+      const card = document.getElementById('current-card');
+      if (card && Math.abs(diff) > 10) {
+        e.preventDefault();
+        card.style.transform = `translateX(${diff}px) rotate(${diff * 0.1}deg)`;
+        card.style.opacity = 1 - Math.abs(diff) / 500;
+      }
+    }
+
+    function handleEnd() {
+      if (!isDragging) return;
+      isDragging = false;
+      const diff = currentX - startX;
+      const card = document.getElementById('current-card');
+      
+      if (Math.abs(diff) > 100) {
+        // Swiped - submit and next
+        if (card) {
+          card.classList.add(diff > 0 ? 'exit-right' : 'exit-left');
+          setTimeout(() => {
+            submitRating();
+          }, 300);
+        }
+      } else {
+        // Reset
+        if (card) {
+          card.classList.remove('swiping');
+          card.style.transform = '';
+          card.style.opacity = '';
+        }
+      }
+      
+      startX = 0;
+      currentX = 0;
+    }
+
+    async function submitRating() {
+      const girl = girls[currentIndex];
+      const looks = parseInt(document.getElementById('looks-slider')?.value || 5);
+      const boobs = parseInt(document.getElementById('boobs-slider')?.value || 5);
+      const ass = parseInt(document.getElementById('ass-slider')?.value || 5);
+
+      try {
+        const res = await fetch('/api/rateher/rate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ girl_id: girl.girl_id, looks, boobs, ass })
+        });
+
+        if (res.ok) {
+          currentIndex++;
+          renderCurrentCard();
+        } else {
+          showToast('Failed to save rating');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error saving rating');
+      }
+    }
+
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch('/api/rateher/leaderboard');
+        const data = await res.json();
+        
+        const list = document.getElementById('leaderboard-list');
+        if (!data.length) {
+          list.innerHTML = '<div class="empty-state"><p>No ratings yet</p></div>';
+          return;
+        }
+
+        list.innerHTML = data.map((girl, i) => {
+          let rankClass = '';
+          let rankDisplay = `#${i + 1}`;
+          if (i === 0) { rankClass = 'top1'; rankDisplay = '🥇'; }
+          else if (i === 1) { rankClass = 'top2'; rankDisplay = '🥈'; }
+          else if (i === 2) { rankClass = 'top3'; rankDisplay = '🥉'; }
+
+          return `
+            <div class="lb-item">
+              <div class="lb-rank ${rankClass}">${rankDisplay}</div>
+              <img src="${girl.photo}" class="lb-photo" alt="${girl.name}" onerror="this.src='https://via.placeholder.com/60x80?text=${encodeURIComponent(girl.name)}'">
+              <div class="lb-info">
+                <div class="lb-name">${girl.name}</div>
+                <div class="lb-stats">
+                  <span class="lb-stat">😍 <strong>${girl.avg_looks}</strong></span>
+                  <span class="lb-stat">💋 <strong>${girl.avg_boobs}</strong></span>
+                  <span class="lb-stat">👃 <strong>${girl.avg_ass}</strong></span>
+                </div>
+              </div>
+              <div class="lb-score">
+                <div class="lb-overall">${girl.avg_overall}</div>
+                <div class="lb-count">${girl.rating_count} ratings</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to load leaderboard');
+      }
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      
+      // Update buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+      
+      // Update panels
+      document.getElementById('rate-tab').style.display = tab === 'rate' ? 'block' : 'none';
+      document.getElementById('leaderboard-tab').classList.toggle('active', tab === 'leaderboard');
+      {% if session.get('username') == 'abhinav' %}
+      document.getElementById('admin-tab').classList.toggle('active', tab === 'admin');
+      {% endif %}
+
+      if (tab === 'leaderboard') loadLeaderboard();
+      {% if session.get('username') == 'abhinav' %}
+      if (tab === 'admin') loadAdminData();
+      {% endif %}
+    }
+
+    {% if session.get('username') == 'abhinav' %}
+    async function adminAddGirl() {
+      const name = document.getElementById('admin-name').value.trim();
+      const photo = document.getElementById('admin-photo').value.trim();
+      
+      if (!name || !photo) {
+        showToast('Name and photo required');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/rateher/admin/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, photo })
+        });
+
+        if (res.ok) {
+          showToast('Girl added!');
+          document.getElementById('admin-name').value = '';
+          document.getElementById('admin-photo').value = '';
+          loadData();
+          loadAdminData();
+        } else {
+          showToast('Failed to add');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error');
+      }
+    }
+
+    async function adminRemoveGirl(girlId) {
+      if (!confirm('Remove this girl and all ratings?')) return;
+
+      try {
+        const res = await fetch('/api/rateher/admin/remove', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ girl_id: girlId })
+        });
+
+        if (res.ok) {
+          showToast('Removed');
+          loadData();
+          loadAdminData();
+        } else {
+          showToast('Failed');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error');
+      }
+    }
+
+    async function adminAuthorizeUser() {
+      const username = document.getElementById('admin-auth-user').value.trim();
+      
+      if (!username) {
+        showToast('Username required');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/rateher/admin/authorize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username })
+        });
+
+        if (res.ok) {
+          showToast('User authorized!');
+          document.getElementById('admin-auth-user').value = '';
+          loadAdminData();
+        } else {
+          showToast('Failed');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error');
+      }
+    }
+
+    async function adminUnauthorizeUser(username) {
+      if (!confirm(`Remove access for ${username}?`)) return;
+
+      try {
+        const res = await fetch('/api/rateher/admin/unauthorize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username })
+        });
+
+        if (res.ok) {
+          showToast('Access removed');
+          loadAdminData();
+        } else {
+          showToast('Failed');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Error');
+      }
+    }
+
+    async function loadAdminData() {
+      try {
+        // Load authorized users
+        const authRes = await fetch('/api/rateher/admin/authorized');
+        const authUsers = await authRes.json();
+        const authList = document.getElementById('admin-auth-list');
+        
+        if (!authUsers.length) {
+          authList.innerHTML = '<div style="padding:0.5rem;color:var(--muted);font-size:0.8rem;">No authorized users</div>';
+        } else {
+          authList.innerHTML = authUsers.map(u => `
+            <div class="admin-list-item">
+              <span style="font-size:0.85rem;">${u.username}</span>
+              <button class="admin-remove" onclick="adminUnauthorizeUser('${u.username}')">Remove</button>
+            </div>
+          `).join('');
+        }
+
+        // Load girls list
+        const girlsRes = await fetch('/api/rateher/girls');
+        const girlsData = await girlsRes.json();
+        const girlList = document.getElementById('admin-girl-list');
+        
+        if (!girlsData.length) {
+          girlList.innerHTML = '<div style="padding:0.5rem;color:var(--muted);font-size:0.8rem;">No girls added</div>';
+        } else {
+          girlList.innerHTML = girlsData.map(g => `
+            <div class="admin-list-item">
+              <span style="font-size:0.85rem;">${g.name}</span>
+              <button class="admin-remove" onclick="adminRemoveGirl('${g.girl_id}')">Remove</button>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    {% endif %}
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    // Init
+    loadData();
+  </script>
+</body>
+</html>

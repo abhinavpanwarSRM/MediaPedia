@@ -626,6 +626,278 @@ def tierlist_search():
         return jsonify([{'id': int(r['ID']), 'title': r['Movie Name'], 'kind': 'movie',
                          'sub': r.get('Genre', '')} for _, r in hits.iterrows()])
 
+# ===== RateHer =====
+rateher_collection = None
+rateher_ratings_collection = None
+rateher_authorized_collection = None
+try:
+    if db is not None:
+        rateher_collection = db.rateher_girls
+        rateher_ratings_collection = db.rateher_ratings
+        rateher_authorized_collection = db.rateher_authorized
+        rateher_collection.create_index('girl_id', unique=True)
+        rateher_ratings_collection.create_index([('girl_id', 1), ('username', 1)], unique=True)
+        rateher_authorized_collection.create_index('username', unique=True)
+except Exception as e:
+    log.error('Failed to init rateher: %s', e)
+
+@app.route('/rateher')
+def rateher_page():
+    username = current_user()
+    if not username:
+        return redirect('/login')
+    
+    # Check if user is authorized
+    if username != 'abhinav' and rateher_authorized_collection is not None:
+        auth = rateher_authorized_collection.find_one({'username': username})
+        if not auth:
+            return render_template('404.html'), 404
+    
+    return render_template('rateher.html')
+
+@app.route('/api/rateher/girls')
+def get_rateher_girls():
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    # Check authorization
+    if username != 'abhinav' and rateher_authorized_collection is not None:
+        auth = rateher_authorized_collection.find_one({'username': username})
+        if not auth:
+            return jsonify({'error': 'Not authorized'}), 403
+    
+    if rateher_collection is None:
+        return jsonify([])
+    
+    girls = list(rateher_collection.find({}, {'_id': 0}).sort('girl_id', 1))
+    
+    # Get current user's ratings
+    user_ratings = {}
+    if rateher_ratings_collection is not None:
+        ratings = list(rateher_ratings_collection.find({'username': username}, {'_id': 0}))
+        for r in ratings:
+            user_ratings[r['girl_id']] = {
+                'looks': r.get('looks', 0),
+                'boobs': r.get('boobs', 0),
+                'ass': r.get('ass', 0)
+            }
+    
+    # Calculate average ratings for each girl
+    for girl in girls:
+        girl_id = girl['girl_id']
+        girl['user_rating'] = user_ratings.get(girl_id, {'looks': 0, 'boobs': 0, 'ass': 0})
+        
+        # Get all ratings for this girl
+        if rateher_ratings_collection is not None:
+            all_ratings = list(rateher_ratings_collection.find({'girl_id': girl_id}, {'_id': 0}))
+            if all_ratings:
+                avg_looks = sum(r.get('looks', 0) for r in all_ratings) / len(all_ratings)
+                avg_boobs = sum(r.get('boobs', 0) for r in all_ratings) / len(all_ratings)
+                avg_ass = sum(r.get('ass', 0) for r in all_ratings) / len(all_ratings)
+                girl['avg_looks'] = round(avg_looks, 1)
+                girl['avg_boobs'] = round(avg_boobs, 1)
+                girl['avg_ass'] = round(avg_ass, 1)
+                girl['avg_overall'] = round((avg_looks + avg_boobs + avg_ass) / 3, 1)
+                girl['rating_count'] = len(all_ratings)
+            else:
+                girl['avg_looks'] = 0
+                girl['avg_boobs'] = 0
+                girl['avg_ass'] = 0
+                girl['avg_overall'] = 0
+                girl['rating_count'] = 0
+    
+    return jsonify(girls)
+
+@app.route('/api/rateher/rate', methods=['POST'])
+def rate_girl():
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    # Check authorization
+    if username != 'abhinav' and rateher_authorized_collection is not None:
+        auth = rateher_authorized_collection.find_one({'username': username})
+        if not auth:
+            return jsonify({'error': 'Not authorized'}), 403
+    
+    if rateher_ratings_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    data = request.json or {}
+    girl_id = data.get('girl_id', '').strip()
+    looks = int(data.get('looks', 0))
+    boobs = int(data.get('boobs', 0))
+    ass = int(data.get('ass', 0))
+    
+    if not girl_id or not (1 <= looks <= 10) or not (1 <= boobs <= 10) or not (1 <= ass <= 10):
+        return jsonify({'error': 'Invalid data'}), 400
+    
+    rateher_ratings_collection.update_one(
+        {'girl_id': girl_id, 'username': username},
+        {'$set': {
+            'girl_id': girl_id,
+            'username': username,
+            'looks': looks,
+            'boobs': boobs,
+            'ass': ass,
+            'updated_at': datetime.now(timezone.utc)
+        }},
+        upsert=True
+    )
+    
+    return jsonify({'success': True})
+
+@app.route('/api/rateher/leaderboard')
+def rateher_leaderboard():
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    
+    # Check authorization
+    if username != 'abhinav' and rateher_authorized_collection is not None:
+        auth = rateher_authorized_collection.find_one({'username': username})
+        if not auth:
+            return jsonify({'error': 'Not authorized'}), 403
+    
+    if rateher_collection is None or rateher_ratings_collection is None:
+        return jsonify([])
+    
+    girls = list(rateher_collection.find({}, {'_id': 0}))
+    leaderboard = []
+    
+    for girl in girls:
+        girl_id = girl['girl_id']
+        all_ratings = list(rateher_ratings_collection.find({'girl_id': girl_id}, {'_id': 0}))
+        
+        if all_ratings:
+            avg_looks = sum(r.get('looks', 0) for r in all_ratings) / len(all_ratings)
+            avg_boobs = sum(r.get('boobs', 0) for r in all_ratings) / len(all_ratings)
+            avg_ass = sum(r.get('ass', 0) for r in all_ratings) / len(all_ratings)
+            avg_overall = (avg_looks + avg_boobs + avg_ass) / 3
+            
+            leaderboard.append({
+                'girl_id': girl_id,
+                'name': girl['name'],
+                'photo': girl['photo'],
+                'avg_looks': round(avg_looks, 1),
+                'avg_boobs': round(avg_boobs, 1),
+                'avg_ass': round(avg_ass, 1),
+                'avg_overall': round(avg_overall, 1),
+                'rating_count': len(all_ratings)
+            })
+    
+    # Sort by overall average descending
+    leaderboard.sort(key=lambda x: x['avg_overall'], reverse=True)
+    
+    return jsonify(leaderboard)
+
+# Admin routes for RateHer
+@app.route('/api/rateher/admin/add', methods=['POST'])
+def admin_add_girl():
+    username = current_user()
+    if username != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    if rateher_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    data = request.json or {}
+    name = data.get('name', '').strip()
+    photo = data.get('photo', '').strip()
+    
+    if not name or not photo:
+        return jsonify({'error': 'Name and photo required'}), 400
+    
+    girl_id = str(uuid.uuid4())[:10]
+    rateher_collection.insert_one({
+        'girl_id': girl_id,
+        'name': name,
+        'photo': photo,
+        'created_at': datetime.now(timezone.utc)
+    })
+    
+    return jsonify({'success': True, 'girl_id': girl_id})
+
+@app.route('/api/rateher/admin/remove', methods=['POST'])
+def admin_remove_girl():
+    username = current_user()
+    if username != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    if rateher_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    data = request.json or {}
+    girl_id = data.get('girl_id', '').strip()
+    
+    if not girl_id:
+        return jsonify({'error': 'Girl ID required'}), 400
+    
+    rateher_collection.delete_one({'girl_id': girl_id})
+    # Also delete all ratings for this girl
+    if rateher_ratings_collection is not None:
+        rateher_ratings_collection.delete_many({'girl_id': girl_id})
+    
+    return jsonify({'success': True})
+
+@app.route('/api/rateher/admin/authorize', methods=['POST'])
+def admin_authorize_user():
+    username = current_user()
+    if username != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    if rateher_authorized_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    data = request.json or {}
+    target_username = data.get('username', '').strip()
+    
+    if not target_username:
+        return jsonify({'error': 'Username required'}), 400
+    
+    rateher_authorized_collection.insert_one({
+        'username': target_username,
+        'authorized_at': datetime.now(timezone.utc)
+    })
+    
+    return jsonify({'success': True})
+
+@app.route('/api/rateher/admin/unauthorize', methods=['POST'])
+def admin_unauthorize_user():
+    username = current_user()
+    if username != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    if rateher_authorized_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    
+    data = request.json or {}
+    target_username = data.get('username', '').strip()
+    
+    if not target_username:
+        return jsonify({'error': 'Username required'}), 400
+    
+    rateher_authorized_collection.delete_one({'username': target_username})
+    
+    return jsonify({'success': True})
+
+@app.route('/api/rateher/admin/authorized')
+def admin_get_authorized():
+    username = current_user()
+    if username != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    if rateher_authorized_collection is None:
+        return jsonify([])
+    
+    users = list(rateher_authorized_collection.find({}, {'_id': 0}))
+    for u in users:
+        if isinstance(u.get('authorized_at'), datetime):
+            u['authorized_at'] = u['authorized_at'].isoformat()
+    
+    return jsonify(users)
+
 # ===== TMDB Poster Cache =====
 poster_cache_collection = None
 try:
@@ -2448,6 +2720,15 @@ def user_profile(username):
                 'group_count': len(user_groups)
             }
 
+    # RateHer authorization check
+    is_rateher_authorized = False
+    if username == viewer and rateher_authorized_collection is not None:
+        if username == 'abhinav':
+            is_rateher_authorized = True
+        else:
+            auth = rateher_authorized_collection.find_one({'username': username})
+            is_rateher_authorized = auth is not None
+
     return render_template('profile.html', username=username, comments=user_comments,
                            total_likes=total_likes, avg_rating=avg_rating,
                            followers=followers, following=following,
@@ -2455,6 +2736,7 @@ def user_profile(username):
                            user_lists=user_lists, bio=bio, avatar_url=avatar_url,
                            birthdate=birthdate,
                            splitwise_summary=splitwise_summary,
+                           is_rateher_authorized=is_rateher_authorized,
                            twitch_url='https://twitch.tv/'+username.split('(twitch)')[0] if username.endswith('(twitch)') else '')
 
 # ===== Hot Takes Feed =====
