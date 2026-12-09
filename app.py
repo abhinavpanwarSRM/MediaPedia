@@ -671,46 +671,38 @@ def get_rateher_girls():
         return jsonify([])
     
     girls = list(rateher_collection.find({}, {'_id': 0}).sort('girl_id', 1))
-    
-    # Randomize order for variety
+
     import random
     random.shuffle(girls)
-    
-    # Get current user's ratings
-    user_ratings = {}
+
+    # Fetch ALL ratings in one query, group in Python
+    all_ratings_map = {}  # girl_id -> [ratings]
+    user_ratings = {}     # girl_id -> user's rating
     if rateher_ratings_collection is not None:
-        ratings = list(rateher_ratings_collection.find({'username': username}, {'_id': 0}))
-        for r in ratings:
-            user_ratings[r['girl_id']] = {
-                'looks': r.get('looks', 0),
-                'boobs': r.get('boobs', 0),
-                'ass': r.get('ass', 0)
-            }
-    
-    # Calculate average ratings for each girl
+        for r in rateher_ratings_collection.find({}, {'_id': 0, 'girl_id': 1, 'username': 1, 'looks': 1, 'boobs': 1, 'ass': 1}):
+            gid = r['girl_id']
+            all_ratings_map.setdefault(gid, []).append(r)
+            if r['username'] == username:
+                user_ratings[gid] = {'looks': r.get('looks', 0), 'boobs': r.get('boobs', 0), 'ass': r.get('ass', 0)}
+
     for girl in girls:
-        girl_id = girl['girl_id']
-        girl['user_rating'] = user_ratings.get(girl_id, {'looks': 0, 'boobs': 0, 'ass': 0})
-        
-        # Get all ratings for this girl
-        if rateher_ratings_collection is not None:
-            all_ratings = list(rateher_ratings_collection.find({'girl_id': girl_id}, {'_id': 0}))
-            if all_ratings:
-                avg_looks = sum(r.get('looks', 0) for r in all_ratings) / len(all_ratings)
-                avg_boobs = sum(r.get('boobs', 0) for r in all_ratings) / len(all_ratings)
-                avg_ass = sum(r.get('ass', 0) for r in all_ratings) / len(all_ratings)
-                girl['avg_looks'] = round(avg_looks, 1)
-                girl['avg_boobs'] = round(avg_boobs, 1)
-                girl['avg_ass'] = round(avg_ass, 1)
-                girl['avg_overall'] = round((avg_looks + avg_boobs + avg_ass) / 3, 1)
-                girl['rating_count'] = len(all_ratings)
-            else:
-                girl['avg_looks'] = 0
-                girl['avg_boobs'] = 0
-                girl['avg_ass'] = 0
-                girl['avg_overall'] = 0
-                girl['rating_count'] = 0
-    
+        gid = girl['girl_id']
+        girl['user_rating'] = user_ratings.get(gid) or None
+        ratings = all_ratings_map.get(gid, [])
+        if ratings:
+            n = len(ratings)
+            al = sum(r.get('looks', 0) for r in ratings) / n
+            ab = sum(r.get('boobs', 0) for r in ratings) / n
+            aa = sum(r.get('ass', 0) for r in ratings) / n
+            girl['avg_looks'] = round(al, 1)
+            girl['avg_boobs'] = round(ab, 1)
+            girl['avg_ass'] = round(aa, 1)
+            girl['avg_overall'] = round((al + ab + aa) / 3, 1)
+            girl['rating_count'] = n
+        else:
+            girl['avg_looks'] = girl['avg_boobs'] = girl['avg_ass'] = girl['avg_overall'] = 0
+            girl['rating_count'] = 0
+
     return jsonify(girls)
 
 @app.route('/api/rateher/rate', methods=['POST'])
@@ -768,32 +760,33 @@ def rateher_leaderboard():
         return jsonify([])
     
     girls = list(rateher_collection.find({}, {'_id': 0}))
+
+    # Fetch all ratings in one query
+    all_ratings_map = {}
+    if rateher_ratings_collection is not None:
+        for r in rateher_ratings_collection.find({}, {'_id': 0, 'girl_id': 1, 'looks': 1, 'boobs': 1, 'ass': 1}):
+            all_ratings_map.setdefault(r['girl_id'], []).append(r)
+
     leaderboard = []
-    
     for girl in girls:
-        girl_id = girl['girl_id']
-        all_ratings = list(rateher_ratings_collection.find({'girl_id': girl_id}, {'_id': 0}))
-        
-        if all_ratings:
-            avg_looks = sum(r.get('looks', 0) for r in all_ratings) / len(all_ratings)
-            avg_boobs = sum(r.get('boobs', 0) for r in all_ratings) / len(all_ratings)
-            avg_ass = sum(r.get('ass', 0) for r in all_ratings) / len(all_ratings)
-            avg_overall = (avg_looks + avg_boobs + avg_ass) / 3
-            
+        ratings = all_ratings_map.get(girl['girl_id'], [])
+        if ratings:
+            n = len(ratings)
+            al = sum(r.get('looks', 0) for r in ratings) / n
+            ab = sum(r.get('boobs', 0) for r in ratings) / n
+            aa = sum(r.get('ass', 0) for r in ratings) / n
             leaderboard.append({
-                'girl_id': girl_id,
+                'girl_id': girl['girl_id'],
                 'name': girl['name'],
                 'photo': girl['photo'],
-                'avg_looks': round(avg_looks, 1),
-                'avg_boobs': round(avg_boobs, 1),
-                'avg_ass': round(avg_ass, 1),
-                'avg_overall': round(avg_overall, 1),
-                'rating_count': len(all_ratings)
+                'avg_looks': round(al, 1),
+                'avg_boobs': round(ab, 1),
+                'avg_ass': round(aa, 1),
+                'avg_overall': round((al + ab + aa) / 3, 1),
+                'rating_count': n
             })
-    
-    # Sort by overall average descending
+
     leaderboard.sort(key=lambda x: x['avg_overall'], reverse=True)
-    
     return jsonify(leaderboard)
 
 # Admin routes for RateHer
