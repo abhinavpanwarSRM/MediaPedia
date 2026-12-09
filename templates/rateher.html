@@ -850,12 +850,10 @@
     </div>
     <div class="menu-items">
       <a href="/u/{{ session.get('username') }}" class="menu-item">Profile</a>
-      <a href="/" class="menu-item">Home</a>
       <button class="menu-item" onclick="closeMenu(); openLeaderboard()">Leaderboard</button>
       {% if session.get('username') == 'abhinav' %}
-      <button class="menu-item" onclick="closeMenu(); openAdmin()">Admin Panel</button>
+      <button class="menu-item" onclick="closeMenu(); openAdmin()">Admin</button>
       {% endif %}
-      <button class="menu-item active" onclick="closeMenu()">Continue Rating</button>
     </div>
   </div>
 
