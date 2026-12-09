@@ -672,6 +672,10 @@ def get_rateher_girls():
     
     girls = list(rateher_collection.find({}, {'_id': 0}).sort('girl_id', 1))
     
+    # Randomize order for variety
+    import random
+    random.shuffle(girls)
+    
     # Get current user's ratings
     user_ratings = {}
     if rateher_ratings_collection is not None:
