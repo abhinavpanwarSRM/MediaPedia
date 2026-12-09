@@ -852,7 +852,7 @@
       <a href="/u/{{ session.get('username') }}" class="menu-item">Profile</a>
       <button class="menu-item" onclick="closeMenu(); openLeaderboard()">Leaderboard</button>
       {% if session.get('username') == 'abhinav' %}
-      <button class="menu-item" onclick="closeMenu(); openAdmin()">Admin</button>
+      <button class="menu-item active" onclick="closeMenu(); openAdmin()">Admin</button>
       {% endif %}
     </div>
   </div>
@@ -896,7 +896,10 @@
       <div class="admin-panel">
         <div class="admin-title">Authorize Users</div>
         <div class="admin-form">
-          <input type="text" class="admin-input" id="admin-auth-user" placeholder="Username" />
+          <div style="position:relative;">
+            <input type="text" class="admin-input" id="admin-auth-user" placeholder="Search username..." autocomplete="off" oninput="searchUsersForAuth(this.value)">
+            <div id="auth-suggestions" style="display:none;position:absolute;top:100%;left:0;right:0;background:#1a1a1a;border:1px solid rgba(255,255,255,0.15);border-radius:10px;z-index:50;max-height:180px;overflow-y:auto;margin-top:4px;"></div>
+          </div>
           <button class="admin-btn" onclick="adminAuthorizeUser()">Authorize</button>
         </div>
         <div class="admin-list" id="admin-auth-list"></div>
@@ -1411,6 +1414,40 @@
       }
     }
 
+    async function searchUsersForAuth(q) {
+      const box = document.getElementById('auth-suggestions');
+      if (!q || q.length < 1) { box.style.display = 'none'; return; }
+      try {
+        const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`);
+        const users = await res.json();
+        if (!users.length) { box.style.display = 'none'; return; }
+        box.innerHTML = users.map(u => `
+          <div onclick="selectAuthUser('${u.username}')" style="padding:0.6rem 0.9rem;cursor:pointer;font-size:0.88rem;color:#fff;border-bottom:1px solid rgba(255,255,255,0.06);">${u.username}</div>
+        `).join('');
+        box.style.display = 'block';
+      } catch { box.style.display = 'none'; }
+    }
+
+    function selectAuthUser(username) {
+      document.getElementById('admin-auth-user').value = username;
+      document.getElementById('auth-suggestions').style.display = 'none';
+    }
+
+    async function adminToggleAdd(username, btn) {
+      try {
+        const res = await fetch('/api/rateher/admin/toggle_add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          btn.textContent = data.can_add ? 'Add: ON' : 'Add: OFF';
+          btn.style.color = data.can_add ? '#4CAF50' : 'rgba(255,255,255,0.4)';
+        }
+      } catch { showToast('Error'); }
+    }
+
     async function adminAuthorizeUser() {
       const username = document.getElementById('admin-auth-user').value.trim();
       
@@ -1474,7 +1511,10 @@
           authList.innerHTML = authUsers.map(u => `
             <div class="admin-list-item">
               <span>${u.username}</span>
-              <button class="admin-remove" onclick="adminUnauthorizeUser('${u.username}')">Remove</button>
+              <div style="display:flex;gap:0.5rem;align-items:center;">
+                <button onclick="adminToggleAdd('${u.username}', this)" style="background:none;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.25rem 0.5rem;font-size:0.75rem;font-weight:700;cursor:pointer;color:${u.can_add ? '#4CAF50' : 'rgba(255,255,255,0.4)'}">${u.can_add ? 'Add: ON' : 'Add: OFF'}</button>
+                <button class="admin-remove" onclick="adminUnauthorizeUser('${u.username}')">Remove</button>
+              </div>
             </div>
           `).join('');
         }

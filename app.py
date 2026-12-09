@@ -800,8 +800,15 @@ def rateher_leaderboard():
 @app.route('/api/rateher/admin/add', methods=['POST'])
 def admin_add_girl():
     username = current_user()
-    if username != 'abhinav':
+    if not username:
         return jsonify({'error': 'Unauthorized'}), 403
+    # abhinav always allowed; others need can_add permission
+    if username != 'abhinav':
+        if rateher_authorized_collection is None:
+            return jsonify({'error': 'Unauthorized'}), 403
+        doc = rateher_authorized_collection.find_one({'username': username})
+        if not doc or not doc.get('can_add', False):
+            return jsonify({'error': 'Unauthorized'}), 403
     
     if rateher_collection is None:
         return jsonify({'error': 'DB unavailable'}), 500
@@ -850,22 +857,36 @@ def admin_authorize_user():
     username = current_user()
     if username != 'abhinav':
         return jsonify({'error': 'Unauthorized'}), 403
-    
     if rateher_authorized_collection is None:
         return jsonify({'error': 'DB unavailable'}), 500
-    
     data = request.json or {}
     target_username = data.get('username', '').strip()
-    
     if not target_username:
         return jsonify({'error': 'Username required'}), 400
-    
-    rateher_authorized_collection.insert_one({
-        'username': target_username,
-        'authorized_at': datetime.now(timezone.utc)
-    })
-    
+    rateher_authorized_collection.update_one(
+        {'username': target_username},
+        {'$setOnInsert': {'username': target_username, 'authorized_at': datetime.now(timezone.utc), 'can_add': False}},
+        upsert=True
+    )
     return jsonify({'success': True})
+
+@app.route('/api/rateher/admin/toggle_add', methods=['POST'])
+def admin_toggle_add():
+    username = current_user()
+    if username != 'abhinav':
+        return jsonify({'error': 'Unauthorized'}), 403
+    if rateher_authorized_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    data = request.json or {}
+    target_username = data.get('username', '').strip()
+    if not target_username:
+        return jsonify({'error': 'Username required'}), 400
+    doc = rateher_authorized_collection.find_one({'username': target_username})
+    if not doc:
+        return jsonify({'error': 'User not authorized'}), 404
+    new_val = not doc.get('can_add', False)
+    rateher_authorized_collection.update_one({'username': target_username}, {'$set': {'can_add': new_val}})
+    return jsonify({'can_add': new_val})
 
 @app.route('/api/rateher/admin/unauthorize', methods=['POST'])
 def admin_unauthorize_user():
