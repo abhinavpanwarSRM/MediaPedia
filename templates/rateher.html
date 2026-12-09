@@ -31,40 +31,39 @@
       color: #fff;
     }
 
-    /* ── Top Bar (Instagram-style minimal) ── */
+    /* ── Top Bar ── */
     .top-bar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      height: 50px;
-      background: linear-gradient(180deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.3) 70%, transparent 100%);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      height: 56px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 1rem;
       z-index: 100;
+      background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 100%);
       transition: opacity 0.3s ease;
     }
     .top-bar.hidden { opacity: 0; pointer-events: none; }
     .top-bar .logo {
-      font-size: 1.1rem;
-      font-weight: 800;
+      font-size: 1.25rem;
+      font-weight: 900;
       background: var(--gradient);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
-      letter-spacing: -0.5px;
+      letter-spacing: -1px;
     }
     .top-bar .menu-btn {
-      background: none;
-      border: none;
+      background: rgba(0,0,0,0.35);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.15);
       color: #fff;
-      font-size: 1.3rem;
+      font-size: 1.1rem;
       cursor: pointer;
-      padding: 0.3rem;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -73,7 +72,32 @@
       border-radius: 50%;
       transition: background 0.2s ease;
     }
-    .top-bar .menu-btn:active { background: rgba(255,255,255,0.1); }
+    .top-bar .menu-btn:active { background: rgba(255,255,255,0.15); }
+
+    /* ── Progress dots ── */
+    .progress-strip {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      pointer-events: none;
+    }
+    .progress-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+      transition: all 0.3s ease;
+    }
+    .progress-dot.active {
+      width: 18px;
+      border-radius: 3px;
+      background: #fff;
+    }
 
     /* ── Full-screen container ── */
     .app-container {
@@ -89,22 +113,22 @@
       width: 100%;
       height: 100%;
       position: relative;
+      overflow: hidden;
     }
     .reel-card {
       position: absolute;
       inset: 0;
       display: flex;
       flex-direction: column;
-      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
-      touch-action: pan-y;
+      will-change: transform;
+      touch-action: none;
     }
-    .reel-card.exit-left { transform: translateX(-120%) rotate(-15deg); opacity: 0; }
-    .reel-card.exit-right { transform: translateX(120%) rotate(15deg); opacity: 0; }
-    .reel-card.exit-up { transform: translateY(-120%); opacity: 0; }
-    .reel-card.exit-down { transform: translateY(120%); opacity: 0; }
-    .reel-card.swiping { transition: none; }
+    .reel-card[data-pos="prev"] { transform: translateY(-100%); filter: brightness(0.5); }
+    .reel-card[data-pos="current"] { transform: translateY(0); filter: brightness(1); }
+    .reel-card[data-pos="next"] { transform: translateY(100%); filter: brightness(0.5); }
+    .reel-card.animating { transition: transform 0.42s cubic-bezier(0.25, 0.46, 0.45, 0.94), filter 0.42s ease; }
 
-    /* ── Photo container (full-screen bg) ── */
+    /* ── Photo container ── */
     .photo-container {
       position: absolute;
       inset: 0;
@@ -119,140 +143,243 @@
     .photo-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, 
-        rgba(0,0,0,0.3) 0%,
-        rgba(0,0,0,0.1) 30%,
-        rgba(0,0,0,0.1) 60%,
-        rgba(0,0,0,0.85) 100%);
+      background: linear-gradient(180deg,
+        rgba(0,0,0,0.25) 0%,
+        transparent 25%,
+        transparent 50%,
+        rgba(0,0,0,0.5) 72%,
+        rgba(0,0,0,0.88) 100%);
       pointer-events: none;
     }
 
-    /* ── Content overlay (bottom sheet style) ── */
+    /* ── Content overlay ── */
     .content-overlay {
       position: absolute;
       bottom: 0;
       left: 0;
       right: 0;
       z-index: 10;
-      padding: 1.5rem 1.2rem 2rem;
+      padding: 0 1.1rem 1.6rem;
       pointer-events: none;
     }
     .content-overlay > * { pointer-events: auto; }
 
-    /* ── Girl name ── */
+    /* ── Name ── */
     .girl-name {
-      font-size: 1.5rem;
-      font-weight: 800;
-      margin-bottom: 1.2rem;
+      font-size: 1.65rem;
+      font-weight: 900;
       color: #fff;
-      text-shadow: 0 2px 12px rgba(0,0,0,0.4);
-      letter-spacing: -0.5px;
-      line-height: 1.2;
+      text-shadow: 0 2px 20px rgba(0,0,0,0.6);
+      letter-spacing: -1px;
+      line-height: 1.1;
+      margin-bottom: 0.5rem;
+      display: block;
+      position: relative;
+    }
+    .girl-name::after {
+      content: '';
+      display: block;
+      margin-top: 5px;
+      height: 2px;
+      width: 40px;
+      border-radius: 2px;
+      background: var(--gradient);
+    }
+
+    /* ── Live score badge ── */
+    .live-score {
+      display: flex;
+      align-items: baseline;
+      gap: 0.3rem;
+      margin-bottom: 0.85rem;
+      margin-top: 0.6rem;
+      animation: slideInUp 0.35s ease backwards;
+    }
+    .live-score-num {
+      font-size: 2.8rem;
+      font-weight: 900;
+      line-height: 1;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 2px 8px rgba(225,48,108,0.4));
+      transition: all 0.15s ease;
+    }
+    .live-score-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.45);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding-bottom: 4px;
+    }
+
+    /* ── Rating glass card ── */
+    .rating-glass {
+      background: rgba(0,0,0,0.42);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 20px;
+      padding: 0.9rem 1rem 0.7rem;
+      margin-bottom: 0.75rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .rating-glass::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
     }
 
     /* ── Rating rows ── */
     .rating-row {
-      margin-bottom: 0.95rem;
-      animation: slideInUp 0.4s ease backwards;
+      margin-bottom: 0.7rem;
+      animation: slideInUp 0.35s ease backwards;
     }
-    .rating-row:nth-child(2) { animation-delay: 0.1s; }
-    .rating-row:nth-child(3) { animation-delay: 0.2s; }
-    .rating-row:nth-child(4) { animation-delay: 0.3s; }
+    .rating-row:nth-child(1) { animation-delay: 0.05s; }
+    .rating-row:nth-child(2) { animation-delay: 0.12s; }
+    .rating-row:nth-child(3) { animation-delay: 0.19s; }
     @keyframes slideInUp {
-      from { opacity: 0; transform: translateY(20px); }
+      from { opacity: 0; transform: translateY(16px); }
       to { opacity: 1; transform: translateY(0); }
     }
+    .rating-row:last-child { margin-bottom: 0; }
 
     .rating-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 0.5rem;
+      margin-bottom: 0.35rem;
     }
     .rating-label {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: rgba(255,255,255,0.85);
-      text-transform: capitalize;
-      letter-spacing: 0.3px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.65);
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
     }
+
     .rating-value {
-      font-size: 1.1rem;
+      font-size: 0.92rem;
       font-weight: 800;
       background: var(--gradient);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
-      text-shadow: none;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+      min-width: 36px;
+      text-align: right;
+      transition: transform 0.1s ease;
     }
+    .rating-value.bump { transform: scale(1.3); }
 
-    /* ── Slider (Instagram-style gradient) ── */
-    .slider-container {
-      position: relative;
-      padding: 0.4rem 0;
-    }
+    /* ── Slider with fill ── */
+    .slider-container { position: relative; padding: 2px 0; }
     .rating-slider {
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 4px;
+      height: 3px;
       border-radius: 2px;
-      background: linear-gradient(90deg, 
-        #FCAF45 0%, 
-        #FD1D1D 50%, 
-        #833AB4 100%);
       outline: none;
       cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      background: rgba(255,255,255,0.15);
     }
     .rating-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
-      appearance: none;
-      width: 24px;
-      height: 24px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       background: #fff;
       cursor: pointer;
-      border: 2px solid rgba(255,255,255,0.3);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.4), 0 0 0 0 rgba(255,255,255,0.4);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5), 0 0 0 3px rgba(255,255,255,0.15);
+      transition: transform 0.12s ease;
     }
-    .rating-slider::-webkit-slider-thumb:active {
-      transform: scale(1.2);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.4), 0 0 0 8px rgba(255,255,255,0.15);
-    }
+    .rating-slider:active::-webkit-slider-thumb { transform: scale(1.3); }
     .rating-slider::-moz-range-thumb {
-      width: 24px;
-      height: 24px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       background: #fff;
-      cursor: pointer;
-      border: 2px solid rgba(255,255,255,0.3);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+      border: none;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
     }
 
-    /* ── Submit button (Instagram CTA style) ── */
+    /* ── Submit button with shimmer ── */
     .submit-btn {
       width: 100%;
       padding: 1rem;
       background: var(--gradient);
       border: none;
-      border-radius: 12px;
+      border-radius: 16px;
       color: #fff;
       font-size: 1rem;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
-      transition: all 0.2s ease;
-      margin-top: 0.5rem;
       letter-spacing: 0.3px;
       font-family: inherit;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
-      animation: slideInUp 0.4s ease 0.4s backwards;
+      box-shadow: 0 6px 28px rgba(225,48,108,0.5);
+      animation: slideInUp 0.35s ease 0.25s backwards;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .submit-btn::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      animation: shimmer 2.5s ease-in-out 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { left: -60%; }
+      100% { left: 130%; }
     }
     .submit-btn:active {
-      transform: scale(0.98);
+      transform: scale(0.97);
+      box-shadow: 0 3px 14px rgba(225,48,108,0.3);
     }
+    @keyframes cardPulse {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.012); }
+      100% { transform: scale(1); }
+    }
+    .card-pulse { animation: cardPulse 0.3s ease; }
+
+    /* ── Swipe hint ── */
+    .swipe-hint {
+      position: absolute;
+      bottom: 48%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.3rem;
+      pointer-events: none;
+      animation: hintFade 2.5s ease 1s forwards;
+      opacity: 0;
+    }
+    @keyframes hintFade {
+      0% { opacity: 0; transform: translateX(-50%) translateY(0); }
+      20% { opacity: 1; }
+      70% { opacity: 1; transform: translateX(-50%) translateY(-12px); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+    }
+    .swipe-hint-arrow { font-size: 1.8rem; }
+    .swipe-hint-text { font-size: 0.75rem; font-weight: 600; color: rgba(255,255,255,0.7); letter-spacing: 0.5px; }
 
     /* ── Loading skeleton ── */
     .loading-skeleton {
@@ -402,9 +529,9 @@
     .menu-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.85);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      background: rgba(0,0,0,0.9);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
       z-index: 200;
       display: flex;
       flex-direction: column;
@@ -419,41 +546,64 @@
       position: absolute;
       top: 1rem;
       right: 1rem;
-      background: none;
-      border: none;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
       color: #fff;
-      font-size: 2rem;
+      font-size: 1.4rem;
       cursor: pointer;
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       display: flex;
       align-items: center;
       justify-content: center;
       border-radius: 50%;
     }
-    .menu-close:active { background: rgba(255,255,255,0.1); }
+    .menu-close:active { background: rgba(255,255,255,0.15); }
+    .menu-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    .menu-logo {
+      font-size: 1.6rem;
+      font-weight: 900;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -1px;
+      margin-bottom: 0.3rem;
+    }
+    .menu-username {
+      font-size: 0.8rem;
+      color: rgba(255,255,255,0.4);
+      font-weight: 500;
+    }
     .menu-items {
       display: flex;
       flex-direction: column;
-      gap: 0.4rem;
+      gap: 0.5rem;
       width: 85%;
-      max-width: 320px;
+      max-width: 300px;
     }
     .menu-item {
-      padding: 1rem 1.3rem;
-      background: rgba(255,255,255,0.1);
-      border: 1px solid rgba(255,255,255,0.15);
+      padding: 0.9rem 1.2rem;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.1);
       border-radius: 14px;
       color: #fff;
       text-decoration: none;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 600;
-      text-align: center;
+      text-align: left;
       transition: all 0.2s ease;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-family: inherit;
     }
     .menu-item:active {
-      background: rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.14);
       transform: scale(0.98);
     }
     .menu-item.active {
@@ -461,11 +611,12 @@
       border-color: transparent;
     }
 
+
     /* ── Leaderboard & Admin (slide-up modal) ── */
     .modal-overlay {
       position: fixed;
       inset: 0;
-      background: #000;
+      background: #0a0a0a;
       z-index: 300;
       transform: translateY(100%);
       transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
@@ -476,11 +627,11 @@
     .modal-header {
       position: sticky;
       top: 0;
-      background: rgba(0,0,0,0.95);
+      background: rgba(10,10,10,0.95);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       padding: 1rem 1.2rem;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -517,11 +668,11 @@
       display: flex;
       align-items: center;
       gap: 0.9rem;
-      padding: 0.9rem;
-      background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 14px;
-      margin-bottom: 0.6rem;
+      padding: 0.85rem;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      margin-bottom: 0.55rem;
       cursor: pointer;
       transition: all 0.2s ease;
     }
@@ -529,22 +680,22 @@
       transform: scale(0.98);
       background: rgba(255,255,255,0.08);
     }
+    .lb-item.rank-1 { border-color: rgba(255,215,0,0.3); background: rgba(255,215,0,0.05); }
     .lb-rank {
-      font-size: 1.3rem;
-      font-weight: 800;
+      font-size: 1.4rem;
       width: 36px;
       text-align: center;
-      color: rgba(255,255,255,0.5);
     }
-    .lb-rank.top1 { color: #FFD700; }
-    .lb-rank.top2 { color: #C0C0C0; }
-    .lb-rank.top3 { color: #CD7F32; }
     .lb-photo {
-      width: 52px;
-      height: 68px;
+      width: 50px;
+      height: 66px;
       object-fit: cover;
       border-radius: 10px;
-      border: 2px solid rgba(225, 48, 108, 0.5);
+      border: 2px solid rgba(255,255,255,0.1);
+    }
+    .lb-item.rank-1 .lb-photo {
+      border: 2px solid #FFD700;
+      box-shadow: 0 0 12px rgba(255,215,0,0.4);
     }
     .lb-info { flex: 1; min-width: 0; }
     .lb-name {
@@ -553,19 +704,19 @@
       margin-bottom: 0.3rem;
       color: #fff;
     }
-    .lb-stats { display: flex; gap: 0.7rem; font-size: 0.7rem; flex-wrap: wrap; }
-    .lb-stat { color: rgba(255,255,255,0.5); }
+    .lb-stats { display: flex; gap: 0.6rem; font-size: 0.68rem; flex-wrap: wrap; }
+    .lb-stat { color: rgba(255,255,255,0.45); }
     .lb-stat strong { color: var(--primary); font-weight: 700; }
     .lb-score { text-align: center; }
     .lb-overall {
       font-size: 1.6rem;
-      font-weight: 800;
+      font-weight: 900;
       background: var(--gradient);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
-    .lb-count { font-size: 0.65rem; color: rgba(255,255,255,0.5); }
+    .lb-count { font-size: 0.62rem; color: rgba(255,255,255,0.4); margin-top: 1px; }
 
     /* ── Admin panels ── */
     .admin-panel {
@@ -676,18 +827,17 @@
 
     /* ── Safe area support ── */
     @supports (padding: env(safe-area-inset-top)) {
-      .top-bar { padding-top: calc(env(safe-area-inset-top) + 0.5rem); height: calc(50px + env(safe-area-inset-top)); }
-      .content-overlay { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+      .top-bar { padding-top: calc(env(safe-area-inset-top) + 0.4rem); height: calc(56px + env(safe-area-inset-top)); }
+      .progress-strip { top: calc(56px + env(safe-area-inset-top)); }
+      .content-overlay { padding-bottom: calc(1.6rem + env(safe-area-inset-bottom)); }
       .modal-content { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
     }
 
     @media (max-width: 380px) {
       .girl-name { font-size: 1.3rem; }
-      .rating-label { font-size: 0.85rem; }
-      .rating-value { font-size: 1rem; }
-      .submit-btn { font-size: 0.95rem; padding: 0.9rem; }
-      .side-actions { right: 0.7rem; bottom: 6.5rem; }
-      .action-btn { width: 44px; height: 44px; font-size: 1.2rem; }
+      .rating-label { font-size: 0.72rem; }
+      .rating-value { font-size: 0.88rem; }
+      .submit-btn { font-size: 0.95rem; padding: 0.85rem; }
     }
   </style>
 </head>
@@ -697,6 +847,8 @@
     <div class="logo">RateHer</div>
     <button class="menu-btn" onclick="openMenu()" aria-label="Menu">☰</button>
   </div>
+  <!-- Progress dots -->
+  <div class="progress-strip" id="progress-strip"></div>
 
   <!-- Main App Container -->
   <div class="app-container">
@@ -706,45 +858,30 @@
         <div class="skeleton-spinner"></div>
         <div class="skeleton-content">
           <div class="skeleton-name"></div>
-          <div class="skeleton-row">
-            <div class="skeleton-label"></div>
-            <div class="skeleton-slider"></div>
-          </div>
-          <div class="skeleton-row">
-            <div class="skeleton-label"></div>
-            <div class="skeleton-slider"></div>
-          </div>
-          <div class="skeleton-row">
-            <div class="skeleton-label"></div>
-            <div class="skeleton-slider"></div>
-          </div>
+          <div class="skeleton-row"><div class="skeleton-label"></div><div class="skeleton-slider"></div></div>
+          <div class="skeleton-row"><div class="skeleton-label"></div><div class="skeleton-slider"></div></div>
+          <div class="skeleton-row"><div class="skeleton-label"></div><div class="skeleton-slider"></div></div>
           <div class="skeleton-btn"></div>
         </div>
+      </div>
+      <!-- Swipe hint (shown once) -->
+      <div class="swipe-hint" id="swipe-hint">
+        <div class="swipe-hint-arrow" style="font-size:1.8rem;color:#fff;">↑</div>
+        <div class="swipe-hint-text">SWIPE</div>
       </div>
     </div>
     
 
     
-    <!-- Side Actions (removed - now in menu) -->
-    <!-- 
-    <div class="side-actions" id="side-actions" style="display:none;">
-      <div>
-        <button class="action-btn" onclick="openLeaderboard()">Top</button>
-        <div class="action-label">Top</div>
-      </div>
-      {% if session.get('username') == 'abhinav' %}
-      <div>
-        <button class="action-btn" onclick="openAdmin()">Admin</button>
-        <div class="action-label">Admin</div>
-      </div>
-      {% endif %}
-    </div>
-    -->
   </div>
 
   <!-- Menu Overlay -->
   <div class="menu-overlay" id="menu-overlay">
     <button class="menu-close" onclick="closeMenu()">×</button>
+    <div class="menu-header">
+      <div class="menu-logo">RateHer</div>
+      <div class="menu-username">@{{ session.get('username') }}</div>
+    </div>
     <div class="menu-items">
       <a href="/u/{{ session.get('username') }}" class="menu-item">Profile</a>
       <a href="/" class="menu-item">Home</a>
@@ -752,7 +889,7 @@
       {% if session.get('username') == 'abhinav' %}
       <button class="menu-item" onclick="closeMenu(); openAdmin()">Admin Panel</button>
       {% endif %}
-      <button class="menu-item" onclick="closeMenu()">Continue</button>
+      <button class="menu-item active" onclick="closeMenu()">Continue Rating</button>
     </div>
   </div>
 
@@ -823,7 +960,7 @@
 
     let girls = [];
     let currentIndex = 0;
-    let startX = 0, startY = 0, currentX = 0, currentY = 0, isDragging = false;
+    let startY = 0, isDragging = false, dragDelta = 0;
     let isLoading = false;
 
     // Load data
@@ -889,82 +1026,103 @@
       `;
     }
 
-    function renderCurrentCard() {
-      const container = document.getElementById('card-stack');
-      
-      // Loop back to start if we reached the end
-      if (currentIndex >= girls.length) {
-        currentIndex = 0;
-        // Randomize order again for variety
-        girls.sort(() => Math.random() - 0.5);
-      }
-
-      // Handle negative index (going back from 0)
-      if (currentIndex < 0) {
-        currentIndex = girls.length - 1;
-      }
-
-      const girl = girls[currentIndex];
+    function buildCard(girl, pos) {
+      if (!girl) return '';
       const rating = girl.user_rating || { looks: 5, boobs: 5, ass: 5 };
-      
-      container.innerHTML = `
-        <div class="reel-card" id="current-card">
+      const isCurrent = pos === 'current';
+      const avg = ((rating.looks + rating.boobs + rating.ass) / 3).toFixed(1);
+      return `
+        <div class="reel-card" data-pos="${pos}" data-id="${girl.girl_id}">
           <div class="photo-container">
-            <img src="${girl.photo}" class="photo-bg" alt="${girl.name}" 
+            <img src="${girl.photo}" class="photo-bg" alt="${girl.name}"
                  onerror="this.src='https://via.placeholder.com/1080x1920/833AB4/FFFFFF?text=${encodeURIComponent(girl.name)}'">
             <div class="photo-overlay"></div>
           </div>
-          
+          ${isCurrent ? `
           <div class="content-overlay">
-            <div class="girl-name" style="cursor:pointer;" onclick="window.location.href='/u/${encodeURIComponent(girl.name.toLowerCase().replace(/\s+/g, ''))}'">
-              ${girl.name}
+            <div class="girl-name">${girl.name}</div>
+            <div class="live-score">
+              <span class="live-score-num" id="live-score">${avg}</span>
+              <span class="live-score-label">/ 10</span>
             </div>
-            
-            <div class="rating-row">
-              <div class="rating-header">
-                <span class="rating-label">Looks</span>
-                <span class="rating-value" id="looks-val">${rating.looks}/10</span>
+            <div class="rating-glass">
+              <div class="rating-row">
+                <div class="rating-header"><span class="rating-label">Looks</span><span class="rating-value" id="looks-val">${rating.looks}/10</span></div>
+                <div class="slider-container"><input type="range" class="rating-slider" id="looks-slider" min="1" max="10" value="${rating.looks}" oninput="updateLabel('looks')" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()"></div>
               </div>
-              <div class="slider-container">
-                <input type="range" class="rating-slider" id="looks-slider" min="1" max="10" value="${rating.looks}" 
-                       oninput="updateLabel('looks')" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()">
+              <div class="rating-row">
+                <div class="rating-header"><span class="rating-label">Boobs</span><span class="rating-value" id="boobs-val">${rating.boobs}/10</span></div>
+                <div class="slider-container"><input type="range" class="rating-slider" id="boobs-slider" min="1" max="10" value="${rating.boobs}" oninput="updateLabel('boobs')" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()"></div>
               </div>
-            </div>
-
-            <div class="rating-row">
-              <div class="rating-header">
-                <span class="rating-label">Boobs</span>
-                <span class="rating-value" id="boobs-val">${rating.boobs}/10</span>
-              </div>
-              <div class="slider-container">
-                <input type="range" class="rating-slider" id="boobs-slider" min="1" max="10" value="${rating.boobs}" 
-                       oninput="updateLabel('boobs')" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()">
+              <div class="rating-row">
+                <div class="rating-header"><span class="rating-label">Ass</span><span class="rating-value" id="ass-val">${rating.ass}/10</span></div>
+                <div class="slider-container"><input type="range" class="rating-slider" id="ass-slider" min="1" max="10" value="${rating.ass}" oninput="updateLabel('ass')" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()"></div>
               </div>
             </div>
-
-            <div class="rating-row">
-              <div class="rating-header">
-                <span class="rating-label">Ass</span>
-                <span class="rating-value" id="ass-val">${rating.ass}/10</span>
-              </div>
-              <div class="slider-container">
-                <input type="range" class="rating-slider" id="ass-slider" min="1" max="10" value="${rating.ass}" 
-                       oninput="updateLabel('ass')" ontouchstart="event.stopPropagation()" onmousedown="event.stopPropagation()">
-              </div>
-            </div>
-
-            <button class="submit-btn" onclick="submitAndNext()">Rate & Next ↓</button>
-          </div>
+            <button class="submit-btn" onclick="submitAndNext()">Rate & Next</button>
+          </div>` : ''}
         </div>
       `;
+    }
 
+    function wrapIndex(i) {
+      return ((i % girls.length) + girls.length) % girls.length;
+    }
+
+    function renderCurrentCard() {
+      if (currentIndex >= girls.length) { currentIndex = 0; girls.sort(() => Math.random() - 0.5); }
+      if (currentIndex < 0) currentIndex = girls.length - 1;
+
+      const container = document.getElementById('card-stack');
+      const prevGirl = girls[wrapIndex(currentIndex - 1)];
+      const currGirl = girls[currentIndex];
+      const nextGirl = girls[wrapIndex(currentIndex + 1)];
+
+      container.innerHTML =
+        buildCard(prevGirl, 'prev') +
+        buildCard(currGirl, 'current') +
+        buildCard(nextGirl, 'next');
+
+      updateProgressDots();
       setupSwipe();
       updateNavigationButtons();
+      // init slider fills
+      ['looks','boobs','ass'].forEach(t => {
+        const s = document.getElementById(`${t}-slider`);
+        if (s) setSliderFill(s);
+      });
+    }
+
+    function updateProgressDots() {
+      const strip = document.getElementById('progress-strip');
+      if (!strip || !girls.length) return;
+      const total = Math.min(girls.length, 7);
+      const active = currentIndex % total;
+      strip.innerHTML = Array.from({length: total}, (_, i) =>
+        `<div class="progress-dot${i === active ? ' active' : ''}"></div>`
+      ).join('');
+    }
+
+    function setSliderFill(slider) {
+      const pct = ((slider.value - slider.min) / (slider.max - slider.min)) * 100;
+      slider.style.background = `linear-gradient(90deg, #FCAF45 0%, #FD1D1D 50%, #833AB4 100%) 0 0 / ${pct}% 100%, rgba(255,255,255,0.15) ${pct}% 100%`;
     }
 
     function updateLabel(type) {
-      const val = document.getElementById(`${type}-slider`).value;
-      document.getElementById(`${type}-val`).textContent = `${val}/10`;
+      const slider = document.getElementById(`${type}-slider`);
+      const val = slider.value;
+      const el = document.getElementById(`${type}-val`);
+      el.textContent = `${val}/10`;
+      el.classList.remove('bump');
+      void el.offsetWidth;
+      el.classList.add('bump');
+      setTimeout(() => el.classList.remove('bump'), 150);
+      setSliderFill(slider);
+      const l = parseInt(document.getElementById('looks-slider')?.value || 5);
+      const b = parseInt(document.getElementById('boobs-slider')?.value || 5);
+      const a = parseInt(document.getElementById('ass-slider')?.value || 5);
+      const scoreEl = document.getElementById('live-score');
+      if (scoreEl) scoreEl.textContent = ((l + b + a) / 3).toFixed(1);
     }
 
     function updateNavigationButtons() {
@@ -975,154 +1133,85 @@
       if (nextBtn) nextBtn.classList.remove('disabled');
     }
 
-    function setupSwipe() {
-      const card = document.getElementById('current-card');
-      if (!card) return;
+    function getCards() {
+      return {
+        prev: document.querySelector('.reel-card[data-pos="prev"]'),
+        current: document.querySelector('.reel-card[data-pos="current"]'),
+        next: document.querySelector('.reel-card[data-pos="next"]')
+      };
+    }
 
-      card.addEventListener('touchstart', handleStart, { passive: true });
-      card.addEventListener('touchmove', handleMove, { passive: false });
-      card.addEventListener('touchend', handleEnd);
-      card.addEventListener('mousedown', handleStart);
-      card.addEventListener('mousemove', handleMove);
-      card.addEventListener('mouseup', handleEnd);
-      card.addEventListener('mouseleave', handleEnd);
+    function setupSwipe() {
+      const stack = document.getElementById('card-stack');
+      stack.addEventListener('touchstart', handleStart, { passive: true });
+      stack.addEventListener('touchmove', handleMove, { passive: false });
+      stack.addEventListener('touchend', handleEnd);
+      stack.addEventListener('mousedown', handleStart);
+      window.addEventListener('mousemove', handleMove);
+      window.addEventListener('mouseup', handleEnd);
     }
 
     function handleStart(e) {
+      if (isTransitioning) return;
       const target = e.target;
-      // Ignore if clicking on interactive elements
-      if (target.classList.contains('rating-slider') || 
-          target.closest('.submit-btn') ||
-          target.closest('.girl-name')) {
-        return;
-      }
-      
+      if (target.classList.contains('rating-slider') || target.closest('.submit-btn') || target.closest('.girl-name')) return;
       isDragging = true;
+      dragDelta = 0;
       const touch = e.type === 'touchstart' ? e.touches[0] : e;
-      startX = touch.clientX;
       startY = touch.clientY;
-      const card = document.getElementById('current-card');
-      if (card) card.classList.add('swiping');
     }
 
     function handleMove(e) {
       if (!isDragging) return;
       const touch = e.type === 'touchmove' ? e.touches[0] : e;
-      currentX = touch.clientX;
-      currentY = touch.clientY;
-      const diffX = currentX - startX;
-      const diffY = currentY - startY;
-      const card = document.getElementById('current-card');
-      
-      // Primarily vertical movement (like Reels)
-      if (card && (Math.abs(diffY) > 15 || Math.abs(diffX) > 15)) {
-        e.preventDefault();
-        // Reduce horizontal movement influence
-        const adjustedX = diffX * 0.3;
-        card.style.transform = `translateX(${adjustedX}px) translateY(${diffY}px)`;
-        card.style.opacity = 1 - Math.abs(diffY) / 600;
-      }
+      dragDelta = touch.clientY - startY;
+      e.preventDefault();
+      const { prev, current, next } = getCards();
+      if (current) current.style.transform = `translateY(${dragDelta}px)`;
+      if (prev) prev.style.transform = `translateY(calc(-100% + ${dragDelta}px))`;
+      if (next) next.style.transform = `translateY(calc(100% + ${dragDelta}px))`;
     }
 
     function handleEnd() {
       if (!isDragging) return;
       isDragging = false;
-      const diffX = currentX - startX;
-      const diffY = currentY - startY;
-      const card = document.getElementById('current-card');
-      
-      // Vertical swipe (like Instagram Reels)
-      if (Math.abs(diffY) > 100) {
-        if (diffY < 0) {
-          // Swiped up - go to next
-          if (card) {
-            card.classList.add('exit-up');
-            setTimeout(() => {
-              isTransitioning = false; // let submitAndNext handle its own transition
-              submitAndNext();
-            }, 0);
-          }
-        } else {
-          // Swiped down - go to previous
-          if (card) {
-            card.classList.add('exit-down');
-            setTimeout(() => {
-              isTransitioning = false;
-              goToPrevious();
-            }, 0);
-          }
-        }
-      } else if (Math.abs(diffX) > 120) {
-        // Horizontal swipe also works - open leaderboard
-        if (card) {
-          card.classList.add(diffX > 0 ? 'exit-right' : 'exit-left');
-          setTimeout(() => {
-            openLeaderboard();
-            if (card) {
-              card.classList.remove('exit-left', 'exit-right', 'swiping');
-              card.style.transform = '';
-              card.style.opacity = '';
-            }
-          }, 300);
-        }
+      if (Math.abs(dragDelta) > 80) {
+        if (dragDelta < 0) submitAndNext();
+        else goToPrevious();
       } else {
-        // Reset
-        if (card) {
-          card.classList.remove('swiping');
-          card.style.transform = '';
-          card.style.opacity = '';
-        }
+        // snap back
+        const { prev, current, next } = getCards();
+        [prev, current, next].forEach(c => { if (c) { c.classList.add('animating'); c.style.transform = ''; } });
+        setTimeout(() => [prev, current, next].forEach(c => { if (c) c.classList.remove('animating'); }), 420);
       }
-      
-      startX = 0;
-      startY = 0;
-      currentX = 0;
-      currentY = 0;
+      dragDelta = 0;
     }
 
     // ── Smooth slide transition ──────────────────────────────────────
     let isTransitioning = false;
 
     function slideTransition(direction, callback) {
-      // direction: 'up' (next) or 'down' (prev)
       if (isTransitioning) return;
       isTransitioning = true;
+      const { prev, current, next } = getCards();
+      const isUp = direction === 'up';
+      const leaving = isUp ? current : current;
+      const arriving = isUp ? next : prev;
 
-      const container = document.getElementById('card-stack');
-      const outCard = document.getElementById('current-card');
-      if (!outCard) { isTransitioning = false; callback(); return; }
-
-      const exitClass = direction === 'up' ? 'exit-up' : 'exit-down';
-      outCard.classList.add(exitClass);
+      // Animate all 3 cards together
+      [prev, current, next].forEach(c => { if (c) c.classList.add('animating'); });
+      if (current) current.style.transform = isUp ? 'translateY(-100%)' : 'translateY(100%)';
+      if (arriving) arriving.style.transform = 'translateY(0)';
 
       setTimeout(() => {
         callback();
-        const inCard = document.getElementById('current-card');
-        if (inCard) {
-          inCard.style.transform = direction === 'up' ? 'translateY(100%)' : 'translateY(-100%)';
-          inCard.style.opacity = '0';
-          inCard.style.transition = 'none';
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              inCard.style.transition = 'transform 0.35s cubic-bezier(0.25,0.46,0.45,0.94), opacity 0.35s ease';
-              inCard.style.transform = 'translateY(0)';
-              inCard.style.opacity = '1';
-              setTimeout(() => {
-                inCard.style.transition = '';
-                inCard.style.transform = '';
-                inCard.style.opacity = '';
-                isTransitioning = false;
-              }, 360);
-            });
-          });
-        } else {
-          isTransitioning = false;
-        }
-      }, 300);
+        isTransitioning = false;
+      }, 420);
     }
 
-    // Navigation functions
     async function submitAndNext() {
+      const card = document.querySelector('.reel-card[data-pos="current"]');
+      if (card) { card.classList.add('card-pulse'); }
       slideTransition('up', async () => {
         await submitRating();
         currentIndex++;
@@ -1130,9 +1219,7 @@
       });
     }
 
-    function goToNext() {
-      submitAndNext();
-    }
+    function goToNext() { submitAndNext(); }
 
     function goToPrevious() {
       slideTransition('down', () => {
@@ -1234,19 +1321,13 @@
         }
 
         container.innerHTML = data.map((girl, i) => {
-          let rankClass = '';
-          let rankDisplay = `#${i + 1}`;
-          if (i === 0) { rankClass = 'top1'; }
-          else if (i === 1) { rankClass = 'top2'; }
-          else if (i === 2) { rankClass = 'top3'; }
-
-          const girlUsername = girl.name.toLowerCase().replace(/\s+/g, '');
-
+          const rankDisplay = `#${i+1}`;
+          const rankClass = i === 0 ? 'rank-1' : '';
           return `
-            <div class="lb-item" style="cursor:pointer;" onclick="window.location.href='/u/${encodeURIComponent(girlUsername)}'">
-              <div class="lb-rank ${rankClass}">${rankDisplay}</div>
-              <img src="${girl.photo}" class="lb-photo" alt="${girl.name}" 
-                   onerror="this.src='https://via.placeholder.com/52x68/833AB4/FFFFFF?text=${encodeURIComponent(girl.name[0])}'">
+            <div class="lb-item ${rankClass}">
+              <div class="lb-rank">${rankDisplay}</div>
+              <img src="${girl.photo}" class="lb-photo" alt="${girl.name}"
+                   onerror="this.src='https://via.placeholder.com/50x66/833AB4/FFFFFF?text=${encodeURIComponent(girl.name[0])}'">
               <div class="lb-info">
                 <div class="lb-name">${girl.name}</div>
                 <div class="lb-stats">
