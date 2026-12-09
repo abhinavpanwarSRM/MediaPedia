@@ -1032,7 +1032,20 @@
       return ((i % girls.length) + girls.length) % girls.length;
     }
 
-    function renderCurrentCard() {
+    async function renderCurrentCard() {
+      try {
+        const res = await fetch('/api/rateher/girls');
+        if (res.ok) {
+          const fresh = await res.json();
+          // merge fresh ratings into existing order to preserve shuffle
+          if (girls.length === fresh.length) {
+            girls = girls.map(g => fresh.find(f => f.girl_id === g.girl_id) || g);
+          } else {
+            girls = fresh;
+          }
+        }
+      } catch {}
+
       if (currentIndex >= girls.length) { currentIndex = 0; girls.sort(() => Math.random() - 0.5); }
       if (currentIndex < 0) currentIndex = girls.length - 1;
 
@@ -1160,7 +1173,7 @@
       [prev, current, next].forEach(c => { if (c) c.classList.add('animating'); });
       if (current) current.style.transform = isUp ? 'translateY(-100%)' : 'translateY(100%)';
       if (arriving) arriving.style.transform = 'translateY(0)';
-      setTimeout(() => { callback(); isTransitioning = false; }, 420);
+      setTimeout(async () => { await callback(); isTransitioning = false; }, 420);
     }
 
     async function submitAndNext() {
