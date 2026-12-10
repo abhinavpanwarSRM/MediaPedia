@@ -74,29 +74,46 @@
     }
     .top-bar .menu-btn:active { background: rgba(255,255,255,0.15); }
 
-    /* ── Progress dots ── */
+    /* ── Progress strip ── */
     .progress-strip {
       position: fixed;
-      top: 56px;
+      top: 60px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 100;
       display: flex;
-      gap: 5px;
+      gap: 6px;
       align-items: center;
-      pointer-events: none;
+      padding: 6px 10px;
+      background: rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.1);
+      max-width: calc(100vw - 2rem);
+      overflow-x: auto;
+      scrollbar-width: none;
+      cursor: grab;
+      user-select: none;
+      touch-action: pan-x;
     }
+    .progress-strip:active { cursor: grabbing; }
+    .progress-strip::-webkit-scrollbar { display: none; }
     .progress-dot {
-      width: 5px;
-      height: 5px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: rgba(255,255,255,0.3);
       transition: all 0.3s ease;
+      flex-shrink: 0;
+      cursor: pointer;
     }
+    .progress-dot:hover { background: rgba(255,255,255,0.6); transform: scale(1.2); }
     .progress-dot.active {
-      width: 18px;
-      border-radius: 3px;
-      background: #fff;
+      width: 24px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #833AB4, #FD1D1D, #F77737);
+      box-shadow: 0 0 8px rgba(225,48,108,0.5);
     }
 
     /* ── Full-screen container ── */
@@ -755,7 +772,7 @@
     /* ── Safe area support ── */
     @supports (padding: env(safe-area-inset-top)) {
       .top-bar { padding-top: calc(env(safe-area-inset-top) + 0.4rem); height: calc(56px + env(safe-area-inset-top)); }
-      .progress-strip { top: calc(56px + env(safe-area-inset-top)); }
+      .progress-strip { top: calc(64px + env(safe-area-inset-top)); }
       .content-overlay { padding-bottom: calc(1.6rem + env(safe-area-inset-bottom)); }
       .modal-content { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
     }
@@ -1068,11 +1085,39 @@
     function updateProgressDots() {
       const strip = document.getElementById('progress-strip');
       if (!strip || !girls.length) return;
-      const total = Math.min(girls.length, 7);
-      const active = currentIndex % total;
-      strip.innerHTML = Array.from({length: total}, (_, i) =>
-        `<div class="progress-dot${i === active ? ' active' : ''}"></div>`
+      strip.innerHTML = girls.map((g, i) =>
+        `<div class="progress-dot${i === currentIndex ? ' active' : ''}" onclick="jumpToGirl(${i})" title="${g.name}"></div>`
       ).join('');
+      // scroll active dot into center
+      const activeDot = strip.children[currentIndex];
+      if (activeDot) {
+        const dotLeft = activeDot.offsetLeft;
+        const dotWidth = activeDot.offsetWidth;
+        const stripWidth = strip.offsetWidth;
+        strip.scrollTo({ left: dotLeft - stripWidth / 2 + dotWidth / 2, behavior: 'smooth' });
+      }
+      // drag to scroll
+      let isStripDragging = false, stripStartX = 0, stripScrollLeft = 0;
+      strip.onmousedown = e => { isStripDragging = true; stripStartX = e.pageX - strip.offsetLeft; stripScrollLeft = strip.scrollLeft; strip.style.cursor = 'grabbing'; };
+      strip.onmouseleave = () => { isStripDragging = false; strip.style.cursor = 'grab'; };
+      strip.onmouseup = () => { isStripDragging = false; strip.style.cursor = 'grab'; };
+      strip.onmousemove = e => { if (!isStripDragging) return; e.preventDefault(); const x = e.pageX - strip.offsetLeft; strip.scrollLeft = stripScrollLeft - (x - stripStartX); };
+    }
+
+    function jumpToGirl(index) {
+      if (index === currentIndex || isTransitioning) return;
+      const direction = index > currentIndex ? 'up' : 'down';
+      const ratingSnapshot = direction === 'up' ? {
+        girl_id: girls[currentIndex].girl_id,
+        looks: parseInt(document.getElementById('looks-slider')?.value || 5),
+        boobs: parseInt(document.getElementById('boobs-slider')?.value || 5),
+        ass: parseInt(document.getElementById('ass-slider')?.value || 5)
+      } : null;
+      slideTransition(direction, () => {
+        currentIndex = index;
+        renderCurrentCard();
+        if (ratingSnapshot) submitRatingSnapshot(ratingSnapshot).then(() => refreshGirls());
+      });
     }
 
     function setSliderFill(slider) {
