@@ -1179,12 +1179,18 @@
       const card = document.querySelector('.reel-card[data-pos="current"]');
       if (card) { card.classList.add('card-pulse'); }
       const willLoop = currentIndex + 1 >= girls.length;
-      slideTransition('up', async () => {
-        await submitRating();
+      const ratingSnapshot = {
+        girl_id: girls[currentIndex].girl_id,
+        looks: parseInt(document.getElementById('looks-slider')?.value || 5),
+        boobs: parseInt(document.getElementById('boobs-slider')?.value || 5),
+        ass: parseInt(document.getElementById('ass-slider')?.value || 5)
+      };
+      slideTransition('up', () => {
         currentIndex++;
         if (willLoop) showToast('Starting over...');
-        await refreshGirls();
         renderCurrentCard();
+        // submit + refresh in background, don't block render
+        submitRatingSnapshot(ratingSnapshot).then(() => refreshGirls());
       });
     }
 
@@ -1221,18 +1227,17 @@
       const looks = parseInt(document.getElementById('looks-slider')?.value || 5);
       const boobs = parseInt(document.getElementById('boobs-slider')?.value || 5);
       const ass = parseInt(document.getElementById('ass-slider')?.value || 5);
+      return submitRatingSnapshot({ girl_id: girl.girl_id, looks, boobs, ass });
+    }
 
+    async function submitRatingSnapshot({ girl_id, looks, boobs, ass }) {
       try {
         const res = await fetch('/api/rateher/rate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ girl_id: girl.girl_id, looks, boobs, ass })
+          body: JSON.stringify({ girl_id, looks, boobs, ass })
         });
-
-        if (!res.ok) {
-          showToast('Failed to save rating');
-          return false;
-        }
+        if (!res.ok) { showToast('Failed to save rating'); return false; }
         return true;
       } catch (err) {
         console.error(err);
