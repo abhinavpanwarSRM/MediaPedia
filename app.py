@@ -838,6 +838,7 @@ def admin_add_girl():
     data = request.json or {}
     name = data.get('name', '').strip()
     photo = data.get('photo', '').strip()
+    insta_url = data.get('insta_url', '').strip()
     
     if not name or not photo:
         return jsonify({'error': 'Name and photo required'}), 400
@@ -847,12 +848,38 @@ def admin_add_girl():
         'girl_id': girl_id,
         'name': name,
         'photo': photo,
+        'insta_url': insta_url,
         'created_at': datetime.now(timezone.utc)
     })
     
     return jsonify({'success': True, 'girl_id': girl_id})
 
-@app.route('/api/rateher/admin/remove', methods=['POST'])
+@app.route('/api/rateher/admin/edit', methods=['POST'])
+def admin_edit_girl():
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 403
+    if username != 'abhinav':
+        doc = rateher_authorized_collection.find_one({'username': username}) if rateher_authorized_collection else None
+        if not doc or not doc.get('can_add', False):
+            return jsonify({'error': 'Unauthorized'}), 403
+    if rateher_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    data = request.json or {}
+    girl_id = data.get('girl_id', '').strip()
+    if not girl_id:
+        return jsonify({'error': 'girl_id required'}), 400
+    update = {}
+    if 'name' in data and data['name'].strip():
+        update['name'] = data['name'].strip()
+    if 'insta_url' in data:
+        update['insta_url'] = data['insta_url'].strip()
+    if not update:
+        return jsonify({'error': 'Nothing to update'}), 400
+    rateher_collection.update_one({'girl_id': girl_id}, {'$set': update})
+    return jsonify({'success': True})
+
+
 def admin_remove_girl():
     username = current_user()
     if username != 'abhinav':

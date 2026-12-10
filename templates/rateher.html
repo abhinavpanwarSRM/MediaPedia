@@ -787,8 +787,9 @@
       border: 1px solid rgba(255,255,255,0.12);
       border-radius: 16px;
       padding: 0.75rem;
-      min-width: 200px;
-      max-width: 260px;
+      width: 220px;
+      max-height: 260px;
+      overflow-y: auto;
       z-index: 50;
       display: none;
       box-shadow: 0 8px 32px rgba(0,0,0,0.6);
@@ -912,7 +913,8 @@
       <div class="admin-panel">
         <div class="admin-title">Add Girl</div>
         <div class="admin-form">
-          <input type="text" class="admin-input" id="admin-name"/>
+          <input type="text" class="admin-input" id="admin-name" placeholder="Name" />
+          <input type="text" class="admin-input" id="admin-insta-url" placeholder="Instagram URL (optional)" />
           <input type="text" class="admin-input" id="admin-photo-url" placeholder="Photo URL (optional if uploading)" />
           <div style="display:flex;align-items:center;gap:0.5rem;margin:0.3rem 0;">
             <label for="admin-photo-file" style="flex:1;padding:0.75rem;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:rgba(255,255,255,0.7);font-size:0.85rem;cursor:pointer;text-align:center;transition:all 0.2s;">
@@ -958,6 +960,7 @@
       <div class="admin-panel">
         <div class="admin-form">
           <input type="text" class="admin-input" id="ag-name" placeholder="Name" />
+          <input type="text" class="admin-input" id="ag-insta-url" placeholder="Instagram URL (optional)" />
           <input type="text" class="admin-input" id="ag-photo-url" placeholder="Photo URL (optional if uploading)" />
           <div style="display:flex;align-items:center;gap:0.5rem;margin:0.3rem 0;">
             <label for="ag-photo-file" style="flex:1;padding:0.75rem;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:rgba(255,255,255,0.7);font-size:0.85rem;cursor:pointer;text-align:center;">
@@ -1065,7 +1068,7 @@
           </div>
           ${isCurrent ? `
           <div class="content-overlay">
-            <div class="girl-name">${girl.name}</div>
+            ${girl.insta_url ? `<a href="${girl.insta_url}" target="_blank" rel="noopener" class="girl-name" style="text-decoration:none;">${girl.name}</a>` : `<span class="girl-name">${girl.name}</span>`}
             <div class="live-score" style="position:relative;">
               <span class="live-score-num" id="live-score">${avg}</span>
               <span class="live-score-label">/ 10</span>
@@ -1461,22 +1464,12 @@
 
     async function adminAddGirl() {
       const name = document.getElementById('admin-name').value.trim();
+      const insta_url = document.getElementById('admin-insta-url').value.trim();
       const photoUrl = document.getElementById('admin-photo-url').value.trim();
       const photoFile = document.getElementById('admin-photo-file').files[0];
-      
-      if (!name) {
-        showToast('Name is required');
-        return;
-      }
-
-      if (!photoUrl && !photoFile) {
-        showToast('Photo URL or image file required');
-        return;
-      }
-
+      if (!name) { showToast('Name is required'); return; }
+      if (!photoUrl && !photoFile) { showToast('Photo URL or image file required'); return; }
       let photo = photoUrl;
-
-      // If file is uploaded, convert to base64
       if (photoFile) {
         try {
           photo = await new Promise((resolve, reject) => {
@@ -1485,34 +1478,54 @@
             reader.onerror = reject;
             reader.readAsDataURL(photoFile);
           });
-        } catch (err) {
-          showToast('Failed to read image');
-          return;
-        }
+        } catch (err) { showToast('Failed to read image'); return; }
       }
-
       try {
         const res = await fetch('/api/rateher/admin/add', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, photo })
+          body: JSON.stringify({ name, photo, insta_url })
         });
-
         if (res.ok) {
           showToast('Girl added!');
           document.getElementById('admin-name').value = '';
+          document.getElementById('admin-insta-url').value = '';
           document.getElementById('admin-photo-url').value = '';
           document.getElementById('admin-photo-file').value = '';
           document.getElementById('image-preview').style.display = 'none';
           loadData();
           loadAdminData();
-        } else {
-          showToast('Failed to add');
-        }
-      } catch (err) {
-        console.error(err);
-        showToast('Error');
-      }
+        } else { showToast('Failed to add'); }
+      } catch (err) { console.error(err); showToast('Error'); }
+    }
+
+    function adminEditGirl(girlId, currentName, currentInsta) {
+      const row = document.getElementById(`girl-row-${girlId}`);
+      if (!row) return;
+      row.innerHTML = `
+        <input id="edit-name-${girlId}" class="admin-input" value="${currentName}" style="flex:1;padding:0.4rem 0.6rem;font-size:0.82rem;" />
+        <input id="edit-insta-${girlId}" class="admin-input" value="${currentInsta}" placeholder="Insta URL" style="flex:1;padding:0.4rem 0.6rem;font-size:0.82rem;" />
+        <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+          <button onclick="adminSaveEdit('${girlId}')"
+            style="background:var(--gradient);border:none;border-radius:6px;padding:0.25rem 0.6rem;font-size:0.75rem;font-weight:700;cursor:pointer;color:#fff;">Save</button>
+          <button onclick="loadAdminData()"
+            style="background:none;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.25rem 0.5rem;font-size:0.75rem;cursor:pointer;color:rgba(255,255,255,0.5);">Cancel</button>
+        </div>`;
+      row.style.flexWrap = 'wrap';
+      row.style.gap = '0.4rem';
+    }
+
+    async function adminSaveEdit(girlId) {
+      const name = document.getElementById(`edit-name-${girlId}`)?.value.trim();
+      const insta_url = document.getElementById(`edit-insta-${girlId}`)?.value.trim();
+      try {
+        const res = await fetch('/api/rateher/admin/edit', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ girl_id: girlId, name, insta_url })
+        });
+        if (res.ok) { showToast('Saved'); loadData(); loadAdminData(); }
+        else showToast('Failed to save');
+      } catch { showToast('Error'); }
     }
 
     async function adminRemoveGirl(girlId) {
@@ -1657,9 +1670,13 @@
           girlList.innerHTML = '<div style="padding:0.6rem 0;color:rgba(255,255,255,0.4);font-size:0.8rem;">No girls added</div>';
         } else {
           girlList.innerHTML = girlsData.map(g => `
-            <div class="admin-list-item">
-              <span>${g.name}</span>
-              <button class="admin-remove" onclick="adminRemoveGirl('${g.girl_id}')">Remove</button>
+            <div class="admin-list-item" id="girl-row-${g.girl_id}">
+              <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${g.name}</span>
+              <div style="display:flex;gap:0.4rem;flex-shrink:0;">
+                <button onclick="adminEditGirl('${g.girl_id}','${g.name.replace(/'/g,"\\'")}','${(g.insta_url||'').replace(/'/g,"\\'")}')"
+                  style="background:none;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.25rem 0.5rem;font-size:0.75rem;font-weight:700;cursor:pointer;color:rgba(255,255,255,0.6);">Edit</button>
+                <button class="admin-remove" onclick="adminRemoveGirl('${g.girl_id}')">Remove</button>
+              </div>
             </div>
           `).join('');
         }
@@ -1689,6 +1706,7 @@
     }
     async function agAddGirl() {
       const name = document.getElementById('ag-name').value.trim();
+      const insta_url = document.getElementById('ag-insta-url').value.trim();
       const photoUrl = document.getElementById('ag-photo-url').value.trim();
       const photoFile = document.getElementById('ag-photo-file').files[0];
       if (!name) { showToast('Name is required'); return; }
@@ -1707,11 +1725,12 @@
       try {
         const res = await fetch('/api/rateher/admin/add', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, photo })
+          body: JSON.stringify({ name, photo, insta_url })
         });
         if (res.ok) {
           showToast('Girl added!');
           document.getElementById('ag-name').value = '';
+          document.getElementById('ag-insta-url').value = '';
           document.getElementById('ag-photo-url').value = '';
           document.getElementById('ag-photo-file').value = '';
           document.getElementById('ag-image-preview').style.display = 'none';
