@@ -38,9 +38,9 @@
       left: 0;
       right: 0;
       height: 56px;
-      display: flex;
+      display: grid;
+      grid-template-columns: 44px 1fr 44px;
       align-items: center;
-      justify-content: space-between;
       padding: 0 1rem;
       z-index: 100;
       background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, transparent 100%);
@@ -55,6 +55,7 @@
       -webkit-text-fill-color: transparent;
       background-clip: text;
       letter-spacing: -1px;
+      white-space: nowrap;
     }
     .top-bar .menu-btn {
       background: rgba(0,0,0,0.35);
@@ -71,31 +72,30 @@
       height: 36px;
       border-radius: 50%;
       transition: background 0.2s ease;
+      justify-self: end;
     }
     .top-bar .menu-btn:active { background: rgba(255,255,255,0.15); }
 
-    /* ── Progress strip ── */
+    /* ── Progress strip (inside nav) ── */
     .progress-strip {
-      position: fixed;
-      top: 60px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 100;
       display: flex;
       gap: 6px;
       align-items: center;
-      padding: 6px 10px;
+      justify-content: center;
+      padding: 5px 10px;
       background: rgba(0,0,0,0.35);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border-radius: 20px;
       border: 1px solid rgba(255,255,255,0.1);
-      max-width: calc(100vw - 2rem);
+      max-width: 180px;
+      width: 100%;
       overflow-x: auto;
       scrollbar-width: none;
       cursor: grab;
       user-select: none;
       touch-action: pan-x;
+      justify-self: center;
     }
     .progress-strip:active { cursor: grabbing; }
     .progress-strip::-webkit-scrollbar { display: none; }
@@ -772,7 +772,6 @@
     /* ── Safe area support ── */
     @supports (padding: env(safe-area-inset-top)) {
       .top-bar { padding-top: calc(env(safe-area-inset-top) + 0.4rem); height: calc(56px + env(safe-area-inset-top)); }
-      .progress-strip { top: calc(64px + env(safe-area-inset-top)); }
       .content-overlay { padding-bottom: calc(1.6rem + env(safe-area-inset-bottom)); }
       .modal-content { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
     }
@@ -789,10 +788,9 @@
   <!-- Top Bar -->
   <div class="top-bar" id="top-bar">
     <div class="logo">RateHer</div>
+    <div class="progress-strip" id="progress-strip"></div>
     <button class="menu-btn" onclick="openMenu()" aria-label="Menu">☰</button>
   </div>
-  <!-- Progress dots -->
-  <div class="progress-strip" id="progress-strip"></div>
 
   <!-- Main App Container -->
   <div class="app-container">
