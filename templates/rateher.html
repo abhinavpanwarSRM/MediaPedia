@@ -1493,8 +1493,7 @@
           document.getElementById('admin-photo-url').value = '';
           document.getElementById('admin-photo-file').value = '';
           document.getElementById('image-preview').style.display = 'none';
-          loadData();
-          loadAdminData();
+          refreshGirls(); loadAdminData();
         } else { showToast('Failed to add'); }
       } catch (err) { console.error(err); showToast('Error'); }
     }
@@ -1543,8 +1542,7 @@
 
         if (res.ok) {
           showToast('Removed');
-          loadData();
-          loadAdminData();
+          refreshGirls(); loadAdminData();
         } else {
           showToast('Failed');
         }
@@ -1738,7 +1736,7 @@
           document.getElementById('ag-photo-file').value = '';
           document.getElementById('ag-image-preview').style.display = 'none';
           closeAddGirl();
-          loadData();
+          refreshGirls();
         } else { showToast('Failed to add'); }
       } catch { showToast('Error'); }
     }
