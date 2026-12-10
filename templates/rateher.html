@@ -1500,31 +1500,34 @@
     }
 
     function adminEditGirl(girlId, currentName, currentInsta) {
-      const row = document.getElementById(`girl-row-${girlId}`);
-      if (!row) return;
-      row.innerHTML = `
-        <input id="edit-name-${girlId}" class="admin-input" value="${currentName}" style="flex:1;padding:0.4rem 0.6rem;font-size:0.82rem;" />
-        <input id="edit-insta-${girlId}" class="admin-input" value="${currentInsta}" placeholder="Insta URL" style="flex:1;padding:0.4rem 0.6rem;font-size:0.82rem;" />
-        <div style="display:flex;gap:0.4rem;flex-shrink:0;">
-          <button onclick="adminSaveEdit('${girlId}')"
-            style="background:var(--gradient);border:none;border-radius:6px;padding:0.25rem 0.6rem;font-size:0.75rem;font-weight:700;cursor:pointer;color:#fff;">Save</button>
-          <button onclick="loadAdminData()"
-            style="background:none;border:1px solid rgba(255,255,255,0.15);border-radius:6px;padding:0.25rem 0.5rem;font-size:0.75rem;cursor:pointer;color:rgba(255,255,255,0.5);">Cancel</button>
-        </div>`;
-      row.style.flexWrap = 'wrap';
-      row.style.gap = '0.4rem';
+      document.getElementById('admin-name').value = currentName;
+      document.getElementById('admin-insta-url').value = currentInsta;
+      // switch Add Girl button to Save Edit mode
+      const btn = document.querySelector('#admin-modal .admin-btn');
+      btn.textContent = 'Save Edit';
+      btn.onclick = () => adminSaveEdit(girlId);
+      // scroll to top of modal
+      document.getElementById('admin-modal').scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     async function adminSaveEdit(girlId) {
-      const name = document.getElementById(`edit-name-${girlId}`)?.value.trim();
-      const insta_url = document.getElementById(`edit-insta-${girlId}`)?.value.trim();
+      const name = document.getElementById('admin-name')?.value.trim();
+      const insta_url = document.getElementById('admin-insta-url')?.value.trim();
       try {
         const res = await fetch('/api/rateher/admin/edit', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ girl_id: girlId, name, insta_url })
         });
-        if (res.ok) { showToast('Saved'); loadData(); loadAdminData(); }
-        else showToast('Failed to save');
+        if (res.ok) {
+          showToast('Saved');
+          // reset Add Girl form back to add mode
+          document.getElementById('admin-name').value = '';
+          document.getElementById('admin-insta-url').value = '';
+          const btn = document.querySelector('#admin-modal .admin-btn');
+          btn.textContent = 'Add Girl';
+          btn.onclick = adminAddGirl;
+          loadAdminData(); refreshGirls();
+        } else showToast('Failed to save');
       } catch { showToast('Error'); }
     }
 
