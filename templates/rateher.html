@@ -899,6 +899,7 @@
   </div>
   {% endif %}
 
+  <div class="toast" id="toast"></div>
   <script>
     // Fix viewport height for mobile browsers
     function setVH() {
@@ -1207,19 +1208,14 @@
     // ── Mouse wheel navigation ───────────────────────────────────────
     let wheelCooldown = false;
     document.addEventListener('wheel', (e) => {
-      // Don't interfere with scrollable modals/panels
       if (e.target.closest('.modal-overlay') || e.target.closest('.menu-overlay')) return;
       if (e.target.classList.contains('rating-slider')) return;
       e.preventDefault();
       if (wheelCooldown || isTransitioning) return;
       wheelCooldown = true;
-      setTimeout(() => { wheelCooldown = false; }, 700);
-
-      if (e.deltaY > 0) {
-        goToNext();      // scroll down → next
-      } else {
-        goToPrevious();  // scroll up → prev
-      }
+      if (e.deltaY > 0) goToNext();
+      else goToPrevious();
+      setTimeout(() => { wheelCooldown = false; }, 900);
     }, { passive: false });
 
     async function submitRating() {
