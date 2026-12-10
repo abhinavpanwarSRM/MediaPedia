@@ -880,6 +880,7 @@ def admin_edit_girl():
     return jsonify({'success': True})
 
 
+@app.route('/api/rateher/admin/remove', methods=['POST'])
 def admin_remove_girl():
     username = current_user()
     if username != 'abhinav':
