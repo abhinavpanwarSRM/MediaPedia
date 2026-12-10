@@ -776,6 +776,67 @@
       .modal-content { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
     }
 
+    /* ── Friends rated popup ── */
+    .friends-popup {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 0;
+      background: rgba(10,10,10,0.96);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 0.75rem;
+      min-width: 200px;
+      max-width: 260px;
+      z-index: 50;
+      display: none;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+    }
+    .friends-popup.show { display: block; }
+    .friends-popup-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.4);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 0.5rem;
+    }
+    .friend-rating-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .friend-rating-row:last-child { border-bottom: none; }
+    .friend-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+    .friend-name {
+      flex: 1;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .friend-score {
+      font-size: 0.85rem;
+      font-weight: 800;
+      background: var(--gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      flex-shrink: 0;
+    }
+
     @media (max-width: 380px) {
       .girl-name { font-size: 1.3rem; }
       .rating-label { font-size: 0.72rem; }
@@ -1005,9 +1066,11 @@
           ${isCurrent ? `
           <div class="content-overlay">
             <div class="girl-name">${girl.name}</div>
-            <div class="live-score">
+            <div class="live-score" style="position:relative;">
               <span class="live-score-num" id="live-score">${avg}</span>
               <span class="live-score-label">/ 10</span>
+              <span id="friends-badge" onclick="toggleFriendPopup('${girl.girl_id}')" style="margin-left:0.5rem;font-size:0.72rem;font-weight:700;color:rgba(255,255,255,0.5);cursor:pointer;padding:3px 8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);border-radius:20px;align-self:center;">...</span>
+              <div class="friends-popup" id="friends-popup"></div>
             </div>
             <div class="rating-glass">
               <div class="rating-row">
@@ -1078,6 +1141,7 @@
         if (s) setSliderFill(s);
       });
       preloadAdjacentImages();
+      loadFriendsBadge(currGirl.girl_id);
     }
 
     function updateProgressDots() {
@@ -1657,6 +1721,51 @@
       } catch { showToast('Error'); }
     }
     {% endif %}
+
+    let friendsCache = {};
+    async function toggleFriendPopup(girlId) {
+      const popup = document.getElementById('friends-popup');
+      if (!popup) return;
+      if (popup.classList.contains('show')) { popup.classList.remove('show'); return; }
+      popup.innerHTML = '<div style="color:rgba(255,255,255,0.4);font-size:0.8rem;padding:0.3rem 0;">Loading...</div>';
+      popup.classList.add('show');
+      if (!friendsCache[girlId]) {
+        try {
+          const res = await fetch(`/api/rateher/friends_rated/${girlId}`);
+          friendsCache[girlId] = await res.json();
+        } catch { friendsCache[girlId] = []; }
+      }
+      const data = friendsCache[girlId];
+      if (!data.length) {
+        popup.innerHTML = '<div style="color:rgba(255,255,255,0.4);font-size:0.8rem;padding:0.3rem 0;">No friends rated yet</div>';
+        return;
+      }
+      popup.innerHTML = `<div class="friends-popup-title">${data.length} friend${data.length > 1 ? 's' : ''} rated</div>` +
+        data.map(f => `
+          <div class="friend-rating-row">
+            <img class="friend-avatar" src="${f.avatar || ''}" onerror="this.style.background='rgba(131,58,180,0.4)';this.src='';">
+            <span class="friend-name">${f.username}</span>
+            <span class="friend-score">${f.avg}</span>
+          </div>`).join('');
+    }
+
+    async function loadFriendsBadge(girlId) {
+      const badge = document.getElementById('friends-badge');
+      if (!badge) return;
+      try {
+        const res = await fetch(`/api/rateher/friends_rated/${girlId}`);
+        const data = await res.json();
+        friendsCache[girlId] = data;
+        badge.textContent = data.length ? `${data.length} rated` : 'be first';
+      } catch { badge.textContent = ''; }
+    }
+
+    // close popup on outside click
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#friends-badge') && !e.target.closest('#friends-popup')) {
+        document.getElementById('friends-popup')?.classList.remove('show');
+      }
+    });
 
     // Init
     loadData();

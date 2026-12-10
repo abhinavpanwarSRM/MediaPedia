@@ -793,6 +793,31 @@ def rateher_leaderboard():
     leaderboard.sort(key=lambda x: x['avg_overall'], reverse=True)
     return jsonify(leaderboard)
 
+@app.route('/api/rateher/friends_rated/<girl_id>')
+def rateher_friends_rated(girl_id):
+    username = current_user()
+    if not username or rateher_ratings_collection is None or follows_collection is None:
+        return jsonify([])
+    following = {f['following'] for f in follows_collection.find({'follower': username})}
+    followers = {f['follower'] for f in follows_collection.find({'following': username})}
+    network = (following | followers) - {username}
+    if not network:
+        return jsonify([])
+    ratings = list(rateher_ratings_collection.find(
+        {'girl_id': girl_id, 'username': {'$in': list(network)}},
+        {'_id': 0, 'username': 1, 'looks': 1, 'boobs': 1, 'ass': 1}
+    ))
+    result = []
+    for r in ratings:
+        avg = round((r['looks'] + r['boobs'] + r['ass']) / 3, 1)
+        avatar = ''
+        if users_collection is not None:
+            u = users_collection.find_one({'username': r['username']}, {'_id': 0, 'avatar_url': 1})
+            if u:
+                avatar = u.get('avatar_url', '')
+        result.append({'username': r['username'], 'avg': avg, 'looks': r['looks'], 'boobs': r['boobs'], 'ass': r['ass'], 'avatar': avatar})
+    return jsonify(result)
+
 # Admin routes for RateHer
 @app.route('/api/rateher/admin/add', methods=['POST'])
 def admin_add_girl():
