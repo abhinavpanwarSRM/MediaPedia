@@ -1344,12 +1344,10 @@
       // YouTube IFrame API
       function onYouTubeIframeAPIReady() {
         if (songs.length > 0) {
-          // Just show the first song info, don't play it
-          currentIndex = 0;
-          const song = songs[0];
-          updateSongInfo(song);
+          const saved = loadSavedPosition();
+          currentIndex = saved.index;
+          updateSongInfo(songs[currentIndex]);
         }
-        // Keep the original "Author's Choice" title - no need to change it
       }
 
       function loadSong(index) {
@@ -1359,6 +1357,7 @@
 
         updateSongInfo(song);
         if (lyricsMode) fetchLyrics(song);
+        savePosition(currentIndex, 0);
         
         // Increment play count
         incrementPlayCount(song._id);
@@ -1434,8 +1433,10 @@
       }
 
       function playVideo(videoId) {
+        const saved = loadSavedPosition();
+        const seekTo = (saved.index === currentIndex && saved.time > 0) ? saved.time : 0;
         if (player && player.loadVideoById) {
-          player.loadVideoById(videoId);
+          player.loadVideoById({ videoId, startSeconds: seekTo });
         } else {
           player = new YT.Player('player', {
             height: '100%',
@@ -1449,7 +1450,8 @@
               fs: 1,
               iv_load_policy: 3,
               disablekb: 1,
-              playsinline: 1
+              playsinline: 1,
+              start: Math.floor(seekTo)
             },
             events: {
               onStateChange: onPlayerStateChange,
@@ -1459,8 +1461,6 @@
         }
         isPlaying = true;
         updatePlayIcon(true);
-
-        // Update ambient background
         updateAmbientBackground(videoId);
       }
 
@@ -1629,6 +1629,7 @@
 
       function onPlayerStateChange(event) {
         if (event.data === YT.PlayerState.ENDED) {
+          savePosition(currentIndex, 0);
           nextSong();
         } else if (event.data === YT.PlayerState.PLAYING) {
           isPlaying = true;
@@ -1636,8 +1637,33 @@
         } else if (event.data === YT.PlayerState.PAUSED) {
           isPlaying = false;
           updatePlayIcon(false);
+          savePosition(currentIndex, player.getCurrentTime());
         }
       }
+
+      // Save/load position via localStorage
+      function savePosition(index, time) {
+        try {
+          localStorage.setItem('music_pos', JSON.stringify({ index, time }));
+        } catch {}
+      }
+
+      function loadSavedPosition() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('music_pos') || '{}');
+          const index = (saved.index >= 0 && saved.index < songs.length) ? saved.index : 0;
+          return { index, time: saved.time || 0 };
+        } catch {
+          return { index: 0, time: 0 };
+        }
+      }
+
+      // Save position every 5 seconds while playing
+      setInterval(() => {
+        if (isPlaying && player && player.getCurrentTime) {
+          savePosition(currentIndex, player.getCurrentTime());
+        }
+      }, 5000);
 
       function onPlayerError(event) {
         // Error codes: 2 = invalid param, 5 = HTML5 player error, 
