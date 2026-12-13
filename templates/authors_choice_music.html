@@ -858,7 +858,95 @@
         opacity: 0.7;
       }
 
-      /* ── RESPONSIVE ── */
+      /* ── Lyrics Mode ── */
+      .lyrics-panel {
+        display: none;
+        flex-direction: column;
+        height: 100%;
+        overflow: hidden;
+      }
+      .lyrics-panel.active { display: flex; }
+      .video-section.lyrics-active .video-wrapper { display: none; }
+      .video-section.lyrics-active .lyrics-panel { display: flex; }
+
+      .lyrics-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+        flex-shrink: 0;
+      }
+      .lyrics-song-name {
+        font-size: 1rem;
+        font-weight: 700;
+        opacity: 0.7;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .lyrics-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0.5rem 0;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255,255,255,0.2) transparent;
+      }
+      .lyrics-body::-webkit-scrollbar { width: 4px; }
+      .lyrics-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+      .lyrics-text {
+        font-size: 1.1rem;
+        line-height: 1.9;
+        white-space: pre-wrap;
+        color: rgba(255,255,255,0.85);
+        font-weight: 500;
+      }
+      .lyrics-loading {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        gap: 1rem;
+        color: rgba(255,255,255,0.4);
+        font-size: 0.9rem;
+      }
+      .lyrics-spinner {
+        width: 32px;
+        height: 32px;
+        border: 2px solid rgba(255,255,255,0.1);
+        border-top-color: rgba(255,255,255,0.6);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      .lyrics-not-found {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        gap: 0.5rem;
+        color: rgba(255,255,255,0.3);
+        font-size: 0.9rem;
+        text-align: center;
+      }
+      .mode-toggle {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: rgba(255,255,255,0.08);
+        border: 1px solid rgba(255,255,255,0.15);
+        border-radius: 20px;
+        padding: 0.3rem 0.75rem;
+        cursor: pointer;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: rgba(255,255,255,0.7);
+        transition: all 0.2s;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .mode-toggle:hover { background: rgba(255,255,255,0.14); color: #fff; }
+      .mode-toggle.lyrics-on { background: #fff; color: #000; border-color: #fff; }
 
       /* Mobile only (< 480px): tightest layout */
       @media (max-width: 479px) {
@@ -961,14 +1049,18 @@
             <div id="player"></div>
           </div>
 
+          <!-- Lyrics Panel -->
+          <div class="lyrics-panel" id="lyrics-panel">
+            <div class="lyrics-header">
+              <span class="lyrics-song-name" id="lyrics-song-name">-</span>
+            </div>
+            <div class="lyrics-body" id="lyrics-body">
+              <div class="lyrics-loading"><div class="lyrics-spinner"></div><span>Loading lyrics...</span></div>
+            </div>
+          </div>
+
           <div class="video-info">
-            <svg
-              class="vinyl-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            >
+            <svg class="vinyl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10" />
               <circle cx="12" cy="12" r="3" />
             </svg>
@@ -977,6 +1069,10 @@
               <div class="title" id="song-title">Select a song</div>
               <div class="artist" id="song-artist">-</div>
             </div>
+            <button class="mode-toggle" id="mode-toggle" onclick="toggleLyricsMode()" title="Switch between video and lyrics">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+              Lyrics
+            </button>
           </div>
 
           <div class="player-controls">
@@ -1262,6 +1358,7 @@
         const song = songs[index];
 
         updateSongInfo(song);
+        if (lyricsMode) fetchLyrics(song);
         
         // Increment play count
         incrementPlayCount(song._id);
@@ -2021,8 +2118,100 @@
         }
       }
 
-      {% if username == 'abhinav' %}
-      // Admin functionality
+      // ── Lyrics Mode ──
+      let lyricsMode = false;
+      let lyricsCache = {}; // song._id -> lyrics string or 'NOT_FOUND'
+
+      function toggleLyricsMode() {
+        lyricsMode = !lyricsMode;
+        const videoSection = document.querySelector('.video-section');
+        const toggle = document.getElementById('mode-toggle');
+        if (lyricsMode) {
+          videoSection.classList.add('lyrics-active');
+          toggle.classList.add('lyrics-on');
+          toggle.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg> Video`;
+          if (songs.length > 0) fetchLyrics(songs[currentIndex]);
+        } else {
+          videoSection.classList.remove('lyrics-active');
+          toggle.classList.remove('lyrics-on');
+          toggle.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg> Lyrics`;
+        }
+      }
+
+      async function fetchLyrics(song) {
+        const body = document.getElementById('lyrics-body');
+        const nameEl = document.getElementById('lyrics-song-name');
+        nameEl.textContent = song.name;
+
+        // Return cached result
+        if (lyricsCache[song._id]) {
+          renderLyrics(lyricsCache[song._id]);
+          return;
+        }
+
+        body.innerHTML = '<div class="lyrics-loading"><div class="lyrics-spinner"></div><span>Loading lyrics...</span></div>';
+
+        // Parse artist from song name if not stored (e.g. "Artist - Title")
+        let artist = song.artist || '';
+        let title = song.name || '';
+        if (!artist && title.includes(' - ')) {
+          const parts = title.split(' - ');
+          artist = parts[0].trim();
+          title = parts.slice(1).join(' - ').trim();
+        }
+
+        try {
+          const res = await fetch(`/api/lyrics?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
+          const data = await res.json();
+          if (res.ok && data.lyrics) {
+            lyricsCache[song._id] = data.lyrics;
+            renderLyrics(data.lyrics);
+          } else {
+            lyricsCache[song._id] = 'NOT_FOUND';
+            renderLyrics('NOT_FOUND');
+          }
+        } catch {
+          lyricsCache[song._id] = 'NOT_FOUND';
+          renderLyrics('NOT_FOUND');
+        }
+      }
+
+      function renderLyrics(lyrics) {
+        const body = document.getElementById('lyrics-body');
+        if (lyrics === 'NOT_FOUND') {
+          body.innerHTML = '<div class="lyrics-not-found"><div style="font-size:2rem;">🎵</div><div>Lyrics not found</div><div style="font-size:0.8rem;margin-top:0.25rem;">Try searching manually</div></div>';
+        } else {
+          body.innerHTML = `<div class="lyrics-text">${lyrics.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>`;
+          body.scrollTop = 0;
+        }
+      }
+
+      // Prefetch lyrics for all songs in background
+      async function prefetchAllLyrics() {
+        for (const song of songs) {
+          if (lyricsCache[song._id]) continue;
+          let artist = song.artist || '';
+          let title = song.name || '';
+          if (!artist && title.includes(' - ')) {
+            const parts = title.split(' - ');
+            artist = parts[0].trim();
+            title = parts.slice(1).join(' - ').trim();
+          }
+          try {
+            const res = await fetch(`/api/lyrics?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
+            const data = await res.json();
+            lyricsCache[song._id] = (res.ok && data.lyrics) ? data.lyrics : 'NOT_FOUND';
+          } catch {
+            lyricsCache[song._id] = 'NOT_FOUND';
+          }
+          await new Promise(r => setTimeout(r, 300)); // rate limit
+        }
+      }
+
+      // Start prefetching after 3 seconds
+      setTimeout(prefetchAllLyrics, 3000);
+
+
       let editMode = false;
       let isRefreshing = false;
 

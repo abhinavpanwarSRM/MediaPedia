@@ -793,7 +793,43 @@ def rateher_leaderboard():
     leaderboard.sort(key=lambda x: x['avg_overall'], reverse=True)
     return jsonify(leaderboard)
 
-@app.route('/api/rateher/friends_rated/<girl_id>')
+@app.route('/api/lyrics')
+def get_lyrics():
+    artist = request.args.get('artist', '').strip()
+    title = request.args.get('title', '').strip()
+    if not artist or not title:
+        return jsonify({'error': 'artist and title required'}), 400
+    # Clean up title — remove feat., (official), etc.
+    import re as _re
+    clean_title = _re.sub(r'\(.*?\)|\[.*?\]|feat\..*|ft\..*|official.*|lyrics.*|video.*|audio.*', '', title, flags=_re.IGNORECASE).strip()
+    clean_artist = _re.sub(r'\(.*?\)|\[.*?\]|VEVO|official.*', '', artist, flags=_re.IGNORECASE).strip()
+    # Try lyrics.ovh
+    try:
+        resp = http_requests.get(
+            f'https://api.lyrics.ovh/v1/{clean_artist}/{clean_title}',
+            timeout=8
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if data.get('lyrics'):
+                return jsonify({'lyrics': data['lyrics'], 'source': 'lyrics.ovh'})
+    except Exception as e:
+        log.error('lyrics.ovh error: %s', e)
+    # Fallback: try with original title
+    try:
+        resp = http_requests.get(
+            f'https://api.lyrics.ovh/v1/{artist}/{title}',
+            timeout=8
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if data.get('lyrics'):
+                return jsonify({'lyrics': data['lyrics'], 'source': 'lyrics.ovh'})
+    except Exception as e:
+        log.error('lyrics.ovh fallback error: %s', e)
+    return jsonify({'error': 'Lyrics not found'}), 404
+
+
 def rateher_friends_rated(girl_id):
     username = current_user()
     if not username or rateher_ratings_collection is None or follows_collection is None:
