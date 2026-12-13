@@ -2424,7 +2424,8 @@
         Promise.all(promises).then(() => location.reload());
       }
 
-      // Drag and drop - runs immediately (DOM already ready inside the admin if block)
+      // Drag and drop
+      {% if username == 'abhinav' %}
       (() => {
         const container = document.getElementById('song-list');
         if (!container) return;
