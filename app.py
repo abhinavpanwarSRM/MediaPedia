@@ -799,34 +799,63 @@ def get_lyrics():
     title = request.args.get('title', '').strip()
     if not artist or not title:
         return jsonify({'error': 'artist and title required'}), 400
-    # Clean up title — remove feat., (official), etc.
     import re as _re
     clean_title = _re.sub(r'\(.*?\)|\[.*?\]|feat\..*|ft\..*|official.*|lyrics.*|video.*|audio.*', '', title, flags=_re.IGNORECASE).strip()
     clean_artist = _re.sub(r'\(.*?\)|\[.*?\]|VEVO|official.*', '', artist, flags=_re.IGNORECASE).strip()
-    # Try lyrics.ovh
+
+    # 1. lyrics.ovh
+    for a, t in [(clean_artist, clean_title), (artist, title)]:
+        try:
+            resp = http_requests.get(f'https://api.lyrics.ovh/v1/{a}/{t}', timeout=6)
+            if resp.status_code == 200:
+                data = resp.json()
+                if data.get('lyrics'):
+                    return jsonify({'lyrics': data['lyrics'], 'source': 'lyrics.ovh'})
+        except Exception as e:
+            log.error('lyrics.ovh error: %s', e)
+
+    # 2. lrclib.net — good for Hindi/Indian songs
     try:
         resp = http_requests.get(
-            f'https://api.lyrics.ovh/v1/{clean_artist}/{clean_title}',
-            timeout=8
+            'https://lrclib.net/api/search',
+            params={'q': f'{clean_artist} {clean_title}'},
+            timeout=6
         )
         if resp.status_code == 200:
-            data = resp.json()
-            if data.get('lyrics'):
-                return jsonify({'lyrics': data['lyrics'], 'source': 'lyrics.ovh'})
+            results = resp.json()
+            if results:
+                lyrics = results[0].get('plainLyrics') or results[0].get('syncedLyrics')
+                if lyrics:
+                    return jsonify({'lyrics': lyrics, 'source': 'lrclib'})
     except Exception as e:
-        log.error('lyrics.ovh error: %s', e)
-    # Fallback: try with original title
+        log.error('lrclib error: %s', e)
+
+    # 3. JioSaavn unofficial API — best for Indian songs
     try:
-        resp = http_requests.get(
-            f'https://api.lyrics.ovh/v1/{artist}/{title}',
-            timeout=8
+        search_resp = http_requests.get(
+            'https://saavn.dev/api/search/songs',
+            params={'query': f'{clean_artist} {clean_title}', 'limit': 1},
+            timeout=6
         )
-        if resp.status_code == 200:
-            data = resp.json()
-            if data.get('lyrics'):
-                return jsonify({'lyrics': data['lyrics'], 'source': 'lyrics.ovh'})
+        if search_resp.status_code == 200:
+            data = search_resp.json()
+            results = data.get('data', {}).get('results', [])
+            if results:
+                song_id = results[0].get('id')
+                if song_id:
+                    song_resp = http_requests.get(
+                        f'https://saavn.dev/api/songs/{song_id}',
+                        timeout=6
+                    )
+                    if song_resp.status_code == 200:
+                        song_data = song_resp.json().get('data', [])
+                        if song_data:
+                            lyrics = song_data[0].get('lyrics', {}).get('lyrics', '')
+                            if lyrics:
+                                return jsonify({'lyrics': lyrics, 'source': 'jiosaavn'})
     except Exception as e:
-        log.error('lyrics.ovh fallback error: %s', e)
+        log.error('jiosaavn error: %s', e)
+
     return jsonify({'error': 'Lyrics not found'}), 404
 
 
