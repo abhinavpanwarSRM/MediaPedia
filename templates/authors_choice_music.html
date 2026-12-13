@@ -868,6 +868,8 @@
       .lyrics-panel.active { display: flex; }
       .video-section.lyrics-active .video-wrapper { display: none; }
       .video-section.lyrics-active .lyrics-panel { display: flex; }
+      /* keep player alive in background when in lyrics mode */
+      .video-section.lyrics-active #player { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
       .lyrics-header {
         display: flex;
@@ -2120,7 +2122,8 @@
 
       // ── Lyrics Mode ──
       let lyricsMode = false;
-      let lyricsCache = {}; // song._id -> lyrics string or 'NOT_FOUND'
+      let lyricsCache = {};
+      let lyricsFetchId = 0; // increments each fetch to cancel stale responses
 
       function toggleLyricsMode() {
         lyricsMode = !lyricsMode;
@@ -2135,6 +2138,8 @@
           videoSection.classList.remove('lyrics-active');
           toggle.classList.remove('lyrics-on');
           toggle.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg> Lyrics`;
+          // If player was never initialized (opened in lyrics mode first), load now
+          if (!player && songs.length > 0) loadSong(currentIndex);
         }
       }
 
@@ -2144,14 +2149,15 @@
         nameEl.textContent = song.name;
 
         // Return cached result
-        if (lyricsCache[song._id]) {
+        if (lyricsCache[song._id] !== undefined) {
           renderLyrics(lyricsCache[song._id]);
           return;
         }
 
         body.innerHTML = '<div class="lyrics-loading"><div class="lyrics-spinner"></div><span>Loading lyrics...</span></div>';
 
-        // Parse artist from song name if not stored (e.g. "Artist - Title")
+        const fetchId = ++lyricsFetchId;
+
         let artist = song.artist || '';
         let title = song.name || '';
         if (!artist && title.includes(' - ')) {
@@ -2163,6 +2169,7 @@
         try {
           const res = await fetch(`/api/lyrics?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
           const data = await res.json();
+          if (fetchId !== lyricsFetchId) return; // stale, a newer fetch is running
           if (res.ok && data.lyrics) {
             lyricsCache[song._id] = data.lyrics;
             renderLyrics(data.lyrics);
@@ -2171,6 +2178,7 @@
             renderLyrics('NOT_FOUND');
           }
         } catch {
+          if (fetchId !== lyricsFetchId) return;
           lyricsCache[song._id] = 'NOT_FOUND';
           renderLyrics('NOT_FOUND');
         }
