@@ -1505,13 +1505,14 @@
 
     function jumpToGirl(index) {
       if (index === currentIndex || isTransitioning) return;
+      clearTimeout(ratingDebounce);
       const direction = index > currentIndex ? 'up' : 'down';
-      const ratingSnapshot = direction === 'up' ? {
+      const ratingSnapshot = {
         girl_id: girls[currentIndex].girl_id,
         looks: parseInt(document.getElementById('looks-slider')?.value || 5),
         boobs: parseInt(document.getElementById('boobs-slider')?.value || 5),
         ass: parseInt(document.getElementById('ass-slider')?.value || 5)
-      } : null;
+      };
       slideTransition(direction, () => {
         currentIndex = index;
         renderCurrentCard();
@@ -1550,8 +1551,10 @@
         girls[currentIndex].user_rating = { looks: l, boobs: b, ass: a };
       }
       clearTimeout(ratingDebounce);
+      const snapId = girls[currentIndex].girl_id;
+      const snapL = l, snapB = b, snapA = a;
       ratingDebounce = setTimeout(() => {
-        submitRatingSnapshot({ girl_id: girls[currentIndex].girl_id, looks: l, boobs: b, ass: a });
+        submitRatingSnapshot({ girl_id: snapId, looks: snapL, boobs: snapB, ass: snapA });
       }, 600);
     }
 
@@ -1634,6 +1637,7 @@
     let hintShown = false;
 
     async function submitAndNext() {
+      clearTimeout(ratingDebounce);
       const card = document.querySelector('.reel-card[data-pos="current"]');
       if (card) { card.classList.add('card-pulse'); }
       const willLoop = currentIndex + 1 >= girls.length;
@@ -1660,8 +1664,9 @@
     function goToNext() { submitAndNext(); }
 
     function goToPrevious() {
+      clearTimeout(ratingDebounce);
       slideTransition('down', () => {
-        currentIndex--;
+        currentIndex = wrapIndex(currentIndex - 1);
         renderCurrentCard();
       });
     }
@@ -2295,16 +2300,16 @@
           body: JSON.stringify({ comment_id: commentId, emoji })
         });
         const data = await res.json();
-        // re-render reaction bar in place
         const el = document.getElementById(`cmt-${commentId}`);
         if (el) {
           const existing = el.querySelector('.comment-reactions');
-          const newBar = document.createElement('div');
-          newBar.outerHTML;
-          const tmp = document.createElement('div');
-          tmp.innerHTML = buildReactionBar(data.reactions, commentId);
-          if (existing) existing.replaceWith(tmp.firstChild || document.createTextNode(''));
-          else el.querySelector('.comment-actions').insertAdjacentHTML('beforebegin', buildReactionBar(data.reactions, commentId));
+          const newHtml = buildReactionBar(data.reactions, commentId);
+          if (existing) {
+            if (newHtml) existing.outerHTML = newHtml;
+            else existing.remove();
+          } else if (newHtml) {
+            el.querySelector('.comment-actions').insertAdjacentHTML('beforebegin', newHtml);
+          }
         }
       } catch { showToast('Error'); }
     }

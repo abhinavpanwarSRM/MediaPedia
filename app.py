@@ -864,6 +864,10 @@ def rateher_friends_rated(girl_id):
     username = current_user()
     if not username or rateher_ratings_collection is None or follows_collection is None:
         return jsonify([])
+    if username != 'abhinav' and rateher_authorized_collection is not None:
+        auth = rateher_authorized_collection.find_one({'username': username})
+        if not auth:
+            return jsonify({'error': 'Not authorized'}), 403
     following = {f['following'] for f in follows_collection.find({'follower': username})}
     followers = {f['follower'] for f in follows_collection.find({'following': username})}
     network = (following | followers) - {username}
