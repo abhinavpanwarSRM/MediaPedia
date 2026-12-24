@@ -859,6 +859,7 @@ def get_lyrics():
     return jsonify({'error': 'Lyrics not found'}), 404
 
 
+@app.route('/api/rateher/friends_rated/<girl_id>')
 def rateher_friends_rated(girl_id):
     username = current_user()
     if not username or rateher_ratings_collection is None or follows_collection is None:
