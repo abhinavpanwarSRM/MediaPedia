@@ -1384,6 +1384,46 @@
         color: rgba(255, 255, 255, 0.3);
         font-size: 0.88rem;
       }
+      /* double-tap heart — Instagram style */
+      .heart-burst {
+        position: absolute;
+        width: 120px;
+        height: 120px;
+        pointer-events: none;
+        z-index: 30;
+        transform: translate(-50%, -50%) scale(0);
+        animation: heartPop 0.7s cubic-bezier(0.17, 0.89, 0.32, 1.28) forwards;
+        will-change: transform, opacity;
+      }
+      .heart-burst::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: #e1306c;
+        clip-path: path('M60 100 C60 100 10 65 10 35 C10 15 25 5 40 5 C50 5 58 11 60 18 C62 11 70 5 80 5 C95 5 110 15 110 35 C110 65 60 100 60 100Z');
+        filter: drop-shadow(0 4px 20px rgba(225,48,108,0.9));
+      }
+      @keyframes heartPop {
+        0%   { transform: translate(-50%,-50%) scale(0);    opacity: 1; }
+        25%  { transform: translate(-50%,-50%) scale(1.15); opacity: 1; }
+        45%  { transform: translate(-50%,-50%) scale(0.95); opacity: 1; }
+        65%  { transform: translate(-50%,-50%) scale(1.05); opacity: 1; }
+        80%  { transform: translate(-50%,-50%) scale(1);    opacity: 1; }
+        100% { transform: translate(-50%,-50%) scale(1);    opacity: 0; }
+      }
+      /* photo flash on double-tap */
+      .photo-flash {
+        position: absolute;
+        inset: 0;
+        background: rgba(255,255,255,0.18);
+        pointer-events: none;
+        z-index: 5;
+        animation: flashFade 0.35s ease forwards;
+      }
+      @keyframes flashFade {
+        0%   { opacity: 1; }
+        100% { opacity: 0; }
+      }
       /* mention suggestions */
       .mention-suggestions {
         position: absolute;
@@ -1862,6 +1902,8 @@
                 <span class="live-score-num" id="live-score">${avg}</span>
                 <span class="live-score-label">/ 10</span>
                 <span id="friends-badge" onclick="toggleFriendPopup('${girl.girl_id}')" style="margin-left:0.5rem;font-size:0.72rem;font-weight:700;color:rgba(255,255,255,0.5);cursor:pointer;padding:3px 8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);border-radius:20px;">...</span>
+                <span id="like-badge"
+                  style="margin-left:0.4rem;font-size:0.72rem;font-weight:700;color:rgba(255,255,255,0.5);cursor:pointer;padding:3px 8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);border-radius:20px;display:inline-flex;align-items:center;gap:4px;" onclick="likeGirl('${girl.girl_id}')"><span id="like-count">...</span> ❤️</span>
                 <span id="comment-badge" onclick="openComments('${girl.girl_id}','${girl.name.replace(/'/g,"\\'")}')"
                   style="margin-left:0.4rem;font-size:0.72rem;font-weight:700;color:rgba(255,255,255,0.5);cursor:pointer;padding:3px 8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);border-radius:20px;display:inline-flex;align-items:center;gap:4px;"><span id="comment-count">...</span> 💬</span>
                 <div class="friends-popup" id="friends-popup"></div>
@@ -1937,6 +1979,7 @@
         preloadAdjacentImages();
         loadFriendsBadge(currGirl.girl_id);
         loadCommentCount(currGirl.girl_id);
+        loadLikeCount(currGirl.girl_id);
       }
 
       function updateProgressDots() {
@@ -2041,13 +2084,23 @@
         window.addEventListener('mouseup', handleEnd, sig);
       }
 
+      let lastTapTime = 0;
+
       function handleStart(e) {
         if (isTransitioning) return;
         const target = e.target;
-        if (target.classList.contains('rating-slider') || target.closest('.submit-btn')) return;
+        if (target.classList.contains('rating-slider') || target.closest('.submit-btn') || target.closest('.content-overlay')) return;
+        const touch = e.type === 'touchstart' ? e.touches[0] : e;
+        const now = Date.now();
+        if (now - lastTapTime < 280) {
+          lastTapTime = 0;
+          spawnHeart(touch.clientX, touch.clientY);
+          likeGirl(girls[currentIndex]?.girl_id);
+          return; // don't start drag
+        }
+        lastTapTime = now;
         isDragging = true;
         dragDelta = 0;
-        const touch = e.type === 'touchstart' ? e.touches[0] : e;
         startY = touch.clientY;
       }
 
@@ -2593,6 +2646,52 @@
           friendsCache[girlId] = data;
           badge.textContent = data.length ? `${data.length} rated` : 'be first';
         } catch { badge.textContent = ''; }
+      }
+
+      function spawnHeart(x, y) {
+        const card = document.querySelector('.reel-card[data-pos="current"]');
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        // flash
+        const flash = document.createElement('div');
+        flash.className = 'photo-flash';
+        card.appendChild(flash);
+        flash.addEventListener('animationend', () => flash.remove());
+        // heart
+        const el = document.createElement('div');
+        el.className = 'heart-burst';
+        el.style.left = (x - rect.left) + 'px';
+        el.style.top = (y - rect.top) + 'px';
+        card.appendChild(el);
+        el.addEventListener('animationend', () => el.remove());
+      }
+
+      async function likeGirl(girlId) {
+        if (!girlId) return;
+        try {
+          const res = await fetch('/api/rateher/like', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ girl_id: girlId })
+          });
+          const data = await res.json();
+          const el = document.getElementById('like-count');
+          if (el) el.textContent = data.likes ?? el.textContent;
+          const badge = document.getElementById('like-badge');
+          if (badge) badge.style.color = data.liked ? '#e1306c' : 'rgba(255,255,255,0.5)';
+        } catch {}
+      }
+
+      async function loadLikeCount(girlId) {
+        const el = document.getElementById('like-count');
+        const badge = document.getElementById('like-badge');
+        if (!el) return;
+        try {
+          const res = await fetch(`/api/rateher/likes/${girlId}`);
+          const data = await res.json();
+          el.textContent = data.likes ?? '0';
+          if (badge) badge.style.color = data.liked ? '#e1306c' : 'rgba(255,255,255,0.5)';
+        } catch { el.textContent = '0'; }
       }
 
       async function loadCommentCount(girlId) {

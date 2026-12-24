@@ -1160,6 +1160,46 @@ def admin_get_authorized():
     
     return jsonify(users)
 
+# ── RateHer Likes ───────────────────────────────────────────────────
+rateher_likes_collection = None
+try:
+    if db is not None:
+        rateher_likes_collection = db.rateher_likes
+        rateher_likes_collection.create_index([('girl_id', 1), ('username', 1)], unique=True)
+except Exception as e:
+    log.error('Failed to init rateher_likes: %s', e)
+
+@app.route('/api/rateher/like', methods=['POST'])
+def rateher_like():
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    if rateher_likes_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    girl_id = (request.json or {}).get('girl_id', '').strip()
+    if not girl_id:
+        return jsonify({'error': 'girl_id required'}), 400
+    existing = rateher_likes_collection.find_one({'girl_id': girl_id, 'username': username})
+    if existing:
+        rateher_likes_collection.delete_one({'girl_id': girl_id, 'username': username})
+        liked = False
+    else:
+        rateher_likes_collection.insert_one({'girl_id': girl_id, 'username': username})
+        liked = True
+    count = rateher_likes_collection.count_documents({'girl_id': girl_id})
+    return jsonify({'likes': count, 'liked': liked})
+
+@app.route('/api/rateher/likes/<girl_id>')
+def rateher_likes(girl_id):
+    username = current_user()
+    if rateher_likes_collection is None:
+        return jsonify({'likes': 0, 'liked': False})
+    count = rateher_likes_collection.count_documents({'girl_id': girl_id})
+    liked = False
+    if username:
+        liked = rateher_likes_collection.find_one({'girl_id': girl_id, 'username': username}) is not None
+    return jsonify({'likes': count, 'liked': liked})
+
 # ===== TMDB Poster Cache =====
 poster_cache_collection = None
 try:
