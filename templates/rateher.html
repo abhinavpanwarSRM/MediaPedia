@@ -1515,7 +1515,12 @@
       slideTransition(direction, () => {
         currentIndex = index;
         renderCurrentCard();
-        if (ratingSnapshot) submitRatingSnapshot(ratingSnapshot).then(() => refreshGirls());
+        submitRatingSnapshot(ratingSnapshot).then(ok => {
+          if (ok) {
+            const g = girls.find(g => g.girl_id === ratingSnapshot.girl_id);
+            if (g) g.user_rating = { looks: ratingSnapshot.looks, boobs: ratingSnapshot.boobs, ass: ratingSnapshot.ass };
+          }
+        });
       });
     }
 
@@ -1540,10 +1545,13 @@
       const a = parseInt(document.getElementById('ass-slider')?.value || 5);
       const scoreEl = document.getElementById('live-score');
       if (scoreEl) scoreEl.textContent = ((l + b + a) / 3).toFixed(1);
+      // update in-memory immediately so swipe doesn't reset sliders
+      if (girls[currentIndex]) {
+        girls[currentIndex].user_rating = { looks: l, boobs: b, ass: a };
+      }
       clearTimeout(ratingDebounce);
       ratingDebounce = setTimeout(() => {
-        submitRatingSnapshot({ girl_id: girls[currentIndex].girl_id, looks: l, boobs: b, ass: a })
-          .then(() => refreshGirls());
+        submitRatingSnapshot({ girl_id: girls[currentIndex].girl_id, looks: l, boobs: b, ass: a });
       }, 600);
     }
 
@@ -1640,7 +1648,12 @@
         if (willLoop) showToast('Starting over...');
         renderCurrentCard();
         // submit + refresh in background, don't block render
-        submitRatingSnapshot(ratingSnapshot).then(() => refreshGirls());
+        submitRatingSnapshot(ratingSnapshot).then(ok => {
+          if (ok) {
+            const g = girls.find(g => g.girl_id === ratingSnapshot.girl_id);
+            if (g) g.user_rating = { looks: ratingSnapshot.looks, boobs: ratingSnapshot.boobs, ass: ratingSnapshot.ass };
+          }
+        });
       });
     }
 
