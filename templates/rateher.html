@@ -1190,6 +1190,7 @@
       slider.style.background = `linear-gradient(90deg, #FCAF45 0%, #FD1D1D 50%, #833AB4 100%) 0 0 / ${pct}% 100%, rgba(255,255,255,0.15) ${pct}% 100%`;
     }
 
+    let ratingDebounce = null;
     function updateLabel(type) {
       const slider = document.getElementById(`${type}-slider`);
       const val = slider.value;
@@ -1205,7 +1206,11 @@
       const a = parseInt(document.getElementById('ass-slider')?.value || 5);
       const scoreEl = document.getElementById('live-score');
       if (scoreEl) scoreEl.textContent = ((l + b + a) / 3).toFixed(1);
-      if (scoreEl && scoreEl.textContent === '--') scoreEl.style.fontSize = '2.8rem';
+      clearTimeout(ratingDebounce);
+      ratingDebounce = setTimeout(() => {
+        submitRatingSnapshot({ girl_id: girls[currentIndex].girl_id, looks: l, boobs: b, ass: a })
+          .then(() => refreshGirls());
+      }, 600);
     }
 
     function updateNavigationButtons() {}
