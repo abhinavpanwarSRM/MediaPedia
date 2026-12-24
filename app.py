@@ -1176,16 +1176,20 @@ def rateher_like():
         return jsonify({'error': 'Unauthorized'}), 401
     if rateher_likes_collection is None:
         return jsonify({'error': 'DB unavailable'}), 500
-    girl_id = (request.json or {}).get('girl_id', '').strip()
+    body = request.json or {}
+    girl_id = body.get('girl_id', '').strip()
+    force_add = bool(body.get('force_add', False))
     if not girl_id:
         return jsonify({'error': 'girl_id required'}), 400
     existing = rateher_likes_collection.find_one({'girl_id': girl_id, 'username': username})
-    if existing:
+    if existing and not force_add:
         rateher_likes_collection.delete_one({'girl_id': girl_id, 'username': username})
         liked = False
-    else:
+    elif not existing:
         rateher_likes_collection.insert_one({'girl_id': girl_id, 'username': username})
         liked = True
+    else:
+        liked = True  # force_add on already-liked: no-op, stay liked
     count = rateher_likes_collection.count_documents({'girl_id': girl_id})
     return jsonify({'likes': count, 'liked': liked})
 

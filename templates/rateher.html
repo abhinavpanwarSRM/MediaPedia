@@ -1396,12 +1396,15 @@
         will-change: transform, opacity;
       }
       .heart-burst::before {
-        content: '';
+        content: '❤️';
         position: absolute;
         inset: 0;
-        background: #e1306c;
-        clip-path: path('M60 100 C60 100 10 65 10 35 C10 15 25 5 40 5 C50 5 58 11 60 18 C62 11 70 5 80 5 C95 5 110 15 110 35 C110 65 60 100 60 100Z');
-        filter: drop-shadow(0 4px 20px rgba(225,48,108,0.9));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 90px;
+        line-height: 1;
+        filter: drop-shadow(0 0 18px rgba(225,48,108,1)) drop-shadow(0 0 6px rgba(225,48,108,0.8));
       }
       @keyframes heartPop {
         0%   { transform: translate(-50%,-50%) scale(0);    opacity: 1; }
@@ -2095,7 +2098,7 @@
         if (now - lastTapTime < 280) {
           lastTapTime = 0;
           spawnHeart(touch.clientX, touch.clientY);
-          likeGirl(girls[currentIndex]?.girl_id);
+          likeGirl(girls[currentIndex]?.girl_id, true);
           return; // don't start drag
         }
         lastTapTime = now;
@@ -2666,13 +2669,13 @@
         el.addEventListener('animationend', () => el.remove());
       }
 
-      async function likeGirl(girlId) {
+      async function likeGirl(girlId, forceAdd = false) {
         if (!girlId) return;
         try {
           const res = await fetch('/api/rateher/like', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ girl_id: girlId })
+            body: JSON.stringify({ girl_id: girlId, force_add: forceAdd })
           });
           const data = await res.json();
           const el = document.getElementById('like-count');
