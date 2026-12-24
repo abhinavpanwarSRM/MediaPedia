@@ -1083,9 +1083,12 @@ def admin_remove_girl():
         return jsonify({'error': 'Girl ID required'}), 400
     
     rateher_collection.delete_one({'girl_id': girl_id})
-    # Also delete all ratings for this girl
     if rateher_ratings_collection is not None:
         rateher_ratings_collection.delete_many({'girl_id': girl_id})
+    if rateher_likes_collection is not None:
+        rateher_likes_collection.delete_many({'girl_id': girl_id})
+    if rateher_comments_collection is not None:
+        rateher_comments_collection.delete_many({'girl_id': girl_id})
     
     return jsonify({'success': True})
 
