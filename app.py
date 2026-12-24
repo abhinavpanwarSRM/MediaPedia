@@ -960,6 +960,7 @@ def post_rateher_comment():
         'created_at': datetime.now(timezone.utc)
     }
     rateher_comments_collection.insert_one(doc)
+    doc.pop('_id', None)
     doc['created_at'] = doc['created_at'].isoformat()
     doc['replies'] = []
     return jsonify(doc)
