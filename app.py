@@ -885,6 +885,122 @@ def rateher_friends_rated(girl_id):
     return jsonify(result)
 
 # Admin routes for RateHer
+# ── RateHer Comments ────────────────────────────────────────────────
+rateher_comments_collection = None
+try:
+    if db is not None:
+        rateher_comments_collection = db.rateher_comments
+        rateher_comments_collection.create_index([('girl_id', 1), ('created_at', -1)])
+except Exception as e:
+    log.error('Failed to init rateher comments: %s', e)
+
+@app.route('/api/rateher/comments/<girl_id>')
+def get_rateher_comments(girl_id):
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    if rateher_comments_collection is None:
+        return jsonify([])
+    comments = list(rateher_comments_collection.find(
+        {'girl_id': girl_id, 'parent_id': None},
+        {'_id': 0}
+    ).sort('created_at', -1).limit(100))
+    all_ids = [c['comment_id'] for c in comments]
+    replies = list(rateher_comments_collection.find(
+        {'girl_id': girl_id, 'parent_id': {'$in': all_ids}},
+        {'_id': 0}
+    ).sort('created_at', 1))
+    replies_map = {}
+    for r in replies:
+        replies_map.setdefault(r['parent_id'], []).append(r)
+    for c in comments:
+        c['replies'] = replies_map.get(c['comment_id'], [])
+        if isinstance(c.get('created_at'), datetime):
+            c['created_at'] = c['created_at'].isoformat()
+        for r in c['replies']:
+            if isinstance(r.get('created_at'), datetime):
+                r['created_at'] = r['created_at'].isoformat()
+    return jsonify(comments)
+
+@app.route('/api/rateher/comments', methods=['POST'])
+def post_rateher_comment():
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    if rateher_authorized_collection is not None and username != 'abhinav':
+        auth = rateher_authorized_collection.find_one({'username': username})
+        if not auth:
+            return jsonify({'error': 'Not authorized'}), 403
+    if rateher_comments_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    data = request.json or {}
+    girl_id = data.get('girl_id', '').strip()
+    text = data.get('text', '').strip()
+    parent_id = data.get('parent_id', None)
+    if not girl_id or not text or len(text) > 500:
+        return jsonify({'error': 'Invalid data'}), 400
+    avatar = ''
+    if users_collection is not None:
+        u = users_collection.find_one({'username': username}, {'_id': 0, 'avatar_url': 1})
+        if u:
+            avatar = u.get('avatar_url', '')
+    comment_id = str(uuid.uuid4())[:12]
+    doc = {
+        'comment_id': comment_id,
+        'girl_id': girl_id,
+        'username': username,
+        'avatar': avatar,
+        'text': text,
+        'parent_id': parent_id,
+        'reactions': {},
+        'created_at': datetime.now(timezone.utc)
+    }
+    rateher_comments_collection.insert_one(doc)
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['replies'] = []
+    return jsonify(doc)
+
+@app.route('/api/rateher/comments/react', methods=['POST'])
+def react_rateher_comment():
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    if rateher_comments_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    data = request.json or {}
+    comment_id = data.get('comment_id', '').strip()
+    emoji = data.get('emoji', '').strip()
+    if not comment_id or not emoji:
+        return jsonify({'error': 'Invalid data'}), 400
+    comment = rateher_comments_collection.find_one({'comment_id': comment_id})
+    if not comment:
+        return jsonify({'error': 'Not found'}), 404
+    reactions = comment.get('reactions', {})
+    users = reactions.get(emoji, [])
+    if username in users:
+        users.remove(username)
+    else:
+        users.append(username)
+    reactions[emoji] = users
+    rateher_comments_collection.update_one({'comment_id': comment_id}, {'$set': {'reactions': reactions}})
+    return jsonify({'reactions': reactions})
+
+@app.route('/api/rateher/comments/<comment_id>', methods=['DELETE'])
+def delete_rateher_comment(comment_id):
+    username = current_user()
+    if not username:
+        return jsonify({'error': 'Unauthorized'}), 401
+    if rateher_comments_collection is None:
+        return jsonify({'error': 'DB unavailable'}), 500
+    comment = rateher_comments_collection.find_one({'comment_id': comment_id})
+    if not comment:
+        return jsonify({'error': 'Not found'}), 404
+    if comment['username'] != username and username != 'abhinav':
+        return jsonify({'error': 'Forbidden'}), 403
+    rateher_comments_collection.delete_one({'comment_id': comment_id})
+    rateher_comments_collection.delete_many({'parent_id': comment_id})
+    return jsonify({'success': True})
+
 @app.route('/api/rateher/admin/add', methods=['POST'])
 def admin_add_girl():
     username = current_user()
